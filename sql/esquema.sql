@@ -1,0 +1,149 @@
+-- American Style Co · Base de datos (MySQL 8 / MariaDB 10.6 o superior)
+-- Importar en phpMyAdmin: pestaña Importar > elegir este archivo > Continuar.
+SET NAMES utf8mb4;
+SET time_zone = '+00:00';
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  usuario VARCHAR(60) NOT NULL UNIQUE,
+  clave VARCHAR(255) NOT NULL,
+  nombre VARCHAR(120) NOT NULL DEFAULT '',
+  intentos INT NOT NULL DEFAULT 0,
+  bloqueado_hasta DATETIME NULL,
+  creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS contadores (
+  nombre VARCHAR(20) PRIMARY KEY,
+  valor INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB;
+INSERT IGNORE INTO contadores (nombre, valor) VALUES ('venta', 0), ('pago', 0), ('cliente', 0), ('pedido', 0);
+
+CREATE TABLE IF NOT EXISTS ajustes (
+  clave VARCHAR(40) PRIMARY KEY,
+  valor TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS clientes (
+  id VARCHAR(20) PRIMARY KEY,
+  codigo VARCHAR(12) NOT NULL UNIQUE,
+  nombre VARCHAR(150) NOT NULL,
+  telefono VARCHAR(15) NOT NULL DEFAULT '',
+  cedula VARCHAR(20) NOT NULL DEFAULT '',
+  ciudad VARCHAR(80) NOT NULL DEFAULT '',
+  unidad VARCHAR(80) NOT NULL DEFAULT '',
+  origen VARCHAR(30) NOT NULL DEFAULT 'Otro',
+  ref VARCHAR(150) NOT NULL DEFAULT '',
+  obs TEXT NULL,
+  creado DATETIME NOT NULL,
+  INDEX (telefono), INDEX (nombre)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS productos (
+  id VARCHAR(20) PRIMARY KEY,
+  marca VARCHAR(30) NOT NULL,
+  categoria VARCHAR(30) NOT NULL,
+  tipo VARCHAR(60) NOT NULL,
+  ref VARCHAR(120) NOT NULL,
+  tallas VARCHAR(120) NOT NULL DEFAULT '',
+  colores VARCHAR(120) NOT NULL DEFAULT '',
+  costo INT NOT NULL DEFAULT 0,
+  precio INT NOT NULL DEFAULT 0,
+  stock INT NOT NULL DEFAULT 0,
+  visible TINYINT(1) NOT NULL DEFAULT 1,
+  foto VARCHAR(255) NOT NULL DEFAULT '',
+  creado DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ventas (
+  id VARCHAR(20) PRIMARY KEY,
+  numero VARCHAR(12) NOT NULL UNIQUE,
+  cliente_id VARCHAR(20) NOT NULL,
+  fecha DATETIME NOT NULL,
+  vendedor VARCHAR(60) NOT NULL DEFAULT '',
+  cuotas TINYINT NOT NULL DEFAULT 1,
+  entrega VARCHAR(20) NOT NULL DEFAULT 'Pedido',
+  fecha_entrega DATETIME NULL,
+  nota TEXT NULL,
+  anulado_fecha DATETIME NULL,
+  anulado_motivo VARCHAR(255) NULL,
+  INDEX (cliente_id), INDEX (fecha),
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS venta_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  venta_id VARCHAR(20) NOT NULL,
+  orden TINYINT NOT NULL DEFAULT 0,
+  producto_id VARCHAR(20) NULL,
+  marca VARCHAR(30) NOT NULL DEFAULT '',
+  genero VARCHAR(10) NOT NULL DEFAULT '',
+  tipo VARCHAR(60) NOT NULL DEFAULT '',
+  ref VARCHAR(120) NOT NULL DEFAULT '',
+  talla VARCHAR(20) NOT NULL DEFAULT '',
+  talla_us VARCHAR(20) NOT NULL DEFAULT '',
+  color VARCHAR(60) NOT NULL DEFAULT '',
+  costo_u INT NOT NULL DEFAULT 0,
+  impuesto INT NOT NULL DEFAULT 0,
+  envio INT NOT NULL DEFAULT 0,
+  empaque INT NOT NULL DEFAULT 0,
+  precio INT NOT NULL DEFAULT 0,
+  pedido VARCHAR(60) NOT NULL DEFAULT '',
+  guia VARCHAR(80) NOT NULL DEFAULT '',
+  INDEX (venta_id),
+  FOREIGN KEY (venta_id) REFERENCES ventas(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pagos (
+  id VARCHAR(20) PRIMARY KEY,
+  ref VARCHAR(12) NOT NULL UNIQUE,
+  cliente_id VARCHAR(20) NOT NULL,
+  fecha DATETIME NOT NULL,
+  total INT NOT NULL,
+  descuento INT NOT NULL DEFAULT 0,
+  medio VARCHAR(20) NOT NULL DEFAULT '',
+  entidad VARCHAR(30) NOT NULL DEFAULT '',
+  comp VARCHAR(60) NOT NULL DEFAULT '',
+  obs VARCHAR(255) NOT NULL DEFAULT '',
+  venta_id VARCHAR(20) NULL,
+  creado DATETIME NOT NULL,
+  anulado_fecha DATETIME NULL,
+  anulado_motivo VARCHAR(255) NULL,
+  INDEX (cliente_id), INDEX (fecha),
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS gastos (
+  id VARCHAR(20) PRIMARY KEY,
+  fecha DATETIME NOT NULL,
+  concepto VARCHAR(150) NOT NULL,
+  categoria VARCHAR(40) NOT NULL DEFAULT '',
+  monto INT NOT NULL,
+  medio VARCHAR(20) NOT NULL DEFAULT '',
+  obs VARCHAR(255) NOT NULL DEFAULT '',
+  anulado_fecha DATETIME NULL,
+  anulado_motivo VARCHAR(255) NULL,
+  INDEX (fecha)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pedidos (
+  id VARCHAR(20) PRIMARY KEY,
+  numero VARCHAR(12) NOT NULL UNIQUE,
+  fecha DATETIME NOT NULL,
+  nombre VARCHAR(120) NOT NULL,
+  telefono VARCHAR(15) NOT NULL,
+  ciudad VARCHAR(80) NOT NULL DEFAULT '',
+  items TEXT NOT NULL,
+  estado VARCHAR(20) NOT NULL DEFAULT 'Pendiente',
+  ip VARCHAR(45) NOT NULL DEFAULT '',
+  INDEX (fecha), INDEX (ip)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS historial (
+  id VARCHAR(20) PRIMARY KEY,
+  fecha DATETIME NOT NULL,
+  accion VARCHAR(80) NOT NULL,
+  detalle VARCHAR(255) NOT NULL DEFAULT '',
+  usuario VARCHAR(60) NOT NULL DEFAULT '',
+  INDEX (fecha)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

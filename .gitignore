@@ -1,0 +1,6 @@
+# Datos de conexión: se crean en cada servidor, nunca se suben
+api/config.php
+# Fotos subidas desde el panel
+uploads/productos/*
+!uploads/productos/.htaccess
+.DS_Store

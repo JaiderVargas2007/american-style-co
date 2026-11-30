@@ -1,0 +1,20 @@
+# American Style Co
+Options -Indexes
+DirectoryIndex index.html
+
+# En Hostinger, quita el # de las 3 líneas siguientes para obligar HTTPS
+# RewriteEngine On
+# RewriteCond %{HTTPS} off
+# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "same-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
+
+# Archivos que nunca deben verse desde internet
+<FilesMatch "\.(sql|md|log|bak|example\.php)$">
+  Require all denied
+</FilesMatch>
