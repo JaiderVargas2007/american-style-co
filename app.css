@@ -18,13 +18,13 @@ a{color:var(--link)}button,input,select,textarea{font:inherit;color:inherit}
 .app{display:flex;min-height:100vh}
 .side{display:none}
 .main{flex:1;padding-bottom:100px}
-.band{background:var(--brand);color:#fff;padding:20px max(4vw,18px) 22px}
+.band{background:var(--brand);color:#fff;padding:20px clamp(18px,3.2vw,56px) 22px}
 .band h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05}
 .band .lbl{font-size:19px;font-weight:700}
 .band a{color:#fff}
 .big{font-size:clamp(38px,8vw,64px);line-height:1.02;margin-top:4px}
 .perf{height:14px;background:var(--brand);-webkit-mask:radial-gradient(circle at 7px 14px,transparent 6px,#000 6.5px) 0 0/14px 14px repeat-x;mask:radial-gradient(circle at 7px 14px,transparent 6px,#000 6.5px) 0 0/14px 14px repeat-x}
-.wrap{padding:0 max(4vw,18px);max-width:1180px}
+.wrap{padding:0 clamp(18px,3.2vw,56px)}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px}
 .topbar img{height:30px}
 .tbtn{width:44px;height:44px;border-radius:22px;border:0;background:var(--night);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
@@ -166,6 +166,14 @@ td.r,th.r{text-align:right}
   .login{grid-template-columns:1fr 1fr}.login form{align-self:center}
   .foot-links{padding-bottom:40px}
 }
+@media(min-width:1180px){
+  .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;align-items:start;grid-auto-flow:row dense}
+  .fgrid>.stats,.fgrid>.btns,.fgrid>.note,.fgrid>datalist,.fgrid>.full{grid-column:1/-1}
+  .panel.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .panel.g2>.row:nth-child(2){border-top:0}
+  .panel.g2>.row:nth-child(even){border-left:1.5px dashed var(--dash)}
+}
+@media(min-width:1700px){.tags{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important}}
 
 .catrow input,#catNew{min-width:0;color:var(--ink);font-family:inherit}

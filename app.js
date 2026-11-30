@@ -347,7 +347,7 @@ function vNueva() {
   const f = (i, k, label, o = {}) => `<label class="field" style="margin-top:10px">${label}<input ${o.n ? 'class="x" inputmode="numeric"' : ''} data-in="it.${i}.${k}" value="${esc(o.n ? fmtIn(d.items[i][k]) : d.items[i][k] ?? '')}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} ${o.list ? `list="${o.list}"` : ''}>${o.hint ? `<span class="hint">${o.hint}</span>` : ''}</label>`;
   return shell(`${band(`<h1 class="x">Nueva venta</h1><div style="font-size:19px;font-weight:700;margin-top:6px">${nextCode(db.ventas, 'numero', 'V-')}${d.pedidoId ? ', desde un pedido del catálogo' : ''}</div>`, { back: 'ventas', backLabel: 'Ventas' })}
   <datalist id="tipos">${TIPOS.map((t) => `<option value="${t}">`).join('')}</datalist>
-  <div class="wrap" style="max-width:760px;padding-bottom:120px">
+  <div class="wrap fgrid" style="padding-bottom:120px">
     <section class="sec"><h2 class="x">Cliente y fecha</h2>
       ${d.clienteId ? (() => { const c = cli(d.clienteId), cu = cuenta(d.clienteId); return `<div class="panel pad" style="margin-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="grow"><div style="font-weight:700;font-size:17px">${esc(c?.nombre)}</div><div style="font-size:13px;color:var(--mut)">${esc([c?.codigo, c?.unidad, c?.ciudad].filter(Boolean).join(', '))}. Debe ${money(cu.saldo)}</div></div>${pill(mora(d.clienteId, cu))}<button class="btn sm" data-act="clearCli">Cambiar</button></div>`; })()
         : `<label class="search" style="background:var(--card);color:var(--ink);border:2px solid var(--line)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input data-in="d.cq" value="${esc(d.cq || '')}" placeholder="Buscar cliente por nombre, teléfono o unidad" aria-label="Buscar cliente" style="color:var(--ink)"></label>
@@ -397,7 +397,7 @@ function vVenta(id) {
   const T = tot(v), C = cost(v), S = Math.max(0, x.total - x.pagado), idx = ENTREGAS.indexOf(v.entrega);
   const n = Math.max(v.cuotas, x.abonos.length);
   return shell(`${band(`<div class="lbl">Venta</div><div class="x big">${v.numero}</div>`, { back: 'ventas', backLabel: 'Ventas' })}
-  <div class="wrap" style="max-width:760px;margin-top:16px;padding-bottom:110px">
+  <div class="wrap fgrid" style="margin-top:16px;padding-bottom:110px">
     ${v.anulado ? `<p class="note warn" style="font-size:15px">Venta anulada el ${fdate(v.anulado.fecha)}. Motivo: ${esc(v.anulado.motivo)}. No suma en reportes ni en la cuenta del cliente.</p>` : ''}
     <article class="ticket rv ${v.anulado ? 'void' : ''}">
       <div class="tk"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><div style="font-size:18px;font-weight:700">${esc(c?.nombre ?? 'Cliente eliminado')}</div><div style="color:var(--mut)">${fdateL(v.fecha)}${v.vendedor ? `. Vendió ${esc(v.vendedor)}` : ''}</div></div>
@@ -432,7 +432,7 @@ function vAbonos() {
   return shell(`${band(`<div class="lbl">Abonado en ${MES[new Date().getMonth()]}</div><div class="x big" data-count="${totalMes}">$0</div>${searchBox('aq', ui.aq, 'Cliente, REF, comprobante o entidad')}`)}
   <div class="wrap"><button class="btn solid sec" data-act="pago">Registrar abono</button>
     <p style="color:var(--mut);font-size:14px">Los abonos se registran a mano, con la fecha real en que llegó la plata, aunque sea de otro año.</p>
-    <div class="panel">${list.slice(0, ui.alim).map((p) => `<div class="row ${rv()}"><div class="grow"><div class="t ${p.anulado ? 'void' : ''}">${esc(cli(p.clienteId)?.nombre ?? 'Cliente')} <span style="color:var(--mut);font-weight:600">${esc(p.ref)}</span></div>
+    <div class="panel g2">${list.slice(0, ui.alim).map((p) => `<div class="row ${rv()}"><div class="grow"><div class="t ${p.anulado ? 'void' : ''}">${esc(cli(p.clienteId)?.nombre ?? 'Cliente')} <span style="color:var(--mut);font-weight:600">${esc(p.ref)}</span></div>
       <div class="s">${fdateS(p.fecha)}. ${esc(p.medio)}${p.entidad && p.entidad !== p.medio ? ', ' + esc(p.entidad) : ''}${p.comp ? `, comprobante ${esc(p.comp)}` : ''}</div>
       ${p.descuento ? `<div class="s">Transacción ${money(p.total)}, otros conceptos ${money(p.descuento)}${p.obs ? `: ${esc(p.obs)}` : ''}</div>` : p.obs ? `<div class="s">${esc(p.obs)}</div>` : ''}
       ${p.anulado ? `<div class="warn">Anulado: ${esc(p.anulado.motivo)}</div>` : ''}</div>
@@ -456,7 +456,7 @@ function vCartera() {
   <div class="wrap">
     <div class="sema sec">${lv.map(([k, l, d, c]) => `<button style="--c:${c}" class="${F === k ? 'on' : ''}" data-act="set" data-k="kfiltro" data-v="${k}"><b class="x">${S(k).length}</b><span style="font-weight:700">${l}</span><br><span style="font-size:13px;color:var(--mut)">${money(sum(S(k)))}</span></button>`).join('')}</div>
     ${tabs('kfiltro', [['todos', 'Todos con saldo'], ...lv.map(([k, l]) => [k, l]), ['paz', 'Paz y salvo']], F)}
-    <div class="panel" style="margin-top:14px">${list.map(({ c, cu, m }) => `<a class="row ${rv()}" href="#cliente-${c.id}"><span class="dot" style="background:${m.color}"></span>
+    <div class="panel g2" style="margin-top:14px">${list.map(({ c, cu, m }) => `<a class="row ${rv()}" href="#cliente-${c.id}"><span class="dot" style="background:${m.color}"></span>
       <div class="grow"><div class="t">${esc(c.nombre)}</div><div class="s">${esc([c.unidad, c.ciudad].filter(Boolean).join(', ') || 'Sin datos')}. ${cu.ultimoPago ? `Último pago ${fdate(cu.ultimoPago)}, hace ${m.dias} días` : 'Nunca ha pagado'}</div></div>
       <div style="text-align:right"><div class="x num ${cu.saldo ? 'money-debt' : 'money-ok'}">${money(cu.saldo)}</div>${pill(m)}</div></a>`).join('') || '<div class="row">No hay clientes en este grupo.</div>'}</div>
     <p style="font-size:13px;color:var(--mut)">El color depende del tiempo desde el último abono. Si el cliente nunca ha abonado, se cuenta desde la venta más antigua que debe.</p>
@@ -479,7 +479,7 @@ function vCliente(id) {
   const { cu, ev } = extracto(id), m = mora(id, cu);
   const anul = [...db.ventas.filter((v) => v.anulado && v.clienteId === id), ...db.pagos.filter((p) => p.anulado && p.clienteId === id)];
   return shell(`${band(`<div class="lbl">${esc(c.codigo)}</div><h1 class="x" style="margin-top:4px">${esc(c.nombre)}</h1><div style="margin-top:10px">${pill(m)}</div>`, { back: 'cartera', backLabel: 'Cartera' })}
-  <div class="wrap" style="max-width:900px">
+  <div class="wrap fgrid">
     <div class="stats sec"><div><small>Total comprado</small><b class="x">${money(cu.comprado)}</b></div><div><small>Total abonado</small><b class="x money-ok">${money(cu.pagado)}</b></div><div><small>Debe</small><b class="x money-debt">${money(cu.saldo)}</b></div>${cu.favor ? `<div><small>Saldo a favor</small><b class="x money-ok">${money(cu.favor)}</b></div>` : ''}</div>
     <div class="btns sec"><button class="btn solid" data-act="pago" data-c="${id}">Registrar abono</button><a class="btn" href="#nueva" data-act="ventaPara" data-c="${id}">Nueva venta</a><button class="btn" data-act="editCliente" data-id="${id}">Editar datos</button></div>
     <section class="sec"><div class="sechead"><h2 class="x">Estado de cuenta</h2><span style="color:var(--mut);font-size:14px">Corte ${fdateL(new Date().toISOString())}</span></div>
@@ -511,7 +511,7 @@ function vClientes() {
   return shell(`${band(`<h1 class="x">Clientes</h1><div style="font-size:17px;font-weight:600;margin-top:6px">${db.clientes.length} registrados</div>${searchBox('cq', ui.cq, 'Nombre, unidad, ciudad, teléfono o cédula')}`)}
   <div class="wrap">${tabs('cfiltro', [['Todos', 'Todos'], ...ORIGENES.map((o) => [o, `${o} (${db.clientes.filter((c) => c.origen === o).length})`])], ui.cfiltro)}
     <button class="btn solid sec" data-act="cliente">Agregar cliente</button>
-    <div class="panel" style="margin-top:16px">${list.map((c) => { const cu = cuenta(c.id), m = mora(c.id, cu); return `<a class="row ${rv()}" href="#cliente-${c.id}"><span class="dot" style="background:${m.color}"></span>
+    <div class="panel g2" style="margin-top:16px">${list.map((c) => { const cu = cuenta(c.id), m = mora(c.id, cu); return `<a class="row ${rv()}" href="#cliente-${c.id}"><span class="dot" style="background:${m.color}"></span>
       <div class="grow"><div class="t">${esc(c.nombre)}</div><div class="s">${esc(c.codigo)}. ${esc([c.unidad, c.ciudad].filter(Boolean).join(', '))}. ${esc(c.origen)}${c.ref ? ` por ${esc(c.ref)}` : ''}</div></div>
       <span class="x num ${cu.saldo ? 'money-debt' : 'money-ok'}">${cu.saldo ? money(cu.saldo) : 'Al día'}</span></a>`; }).join('') || '<div class="row">No hay clientes con ese filtro.</div>'}</div></div>`, 'clientes');
 }
@@ -559,8 +559,8 @@ function vGastos() {
   const mes = vivas(list).filter((g) => inRange(g.fecha, 'mes')).reduce((s, g) => s + g.monto, 0), anio = vivas(list).filter((g) => inRange(g.fecha, 'año')).reduce((s, g) => s + g.monto, 0);
   rvn = 0;
   return shell(`${band(`<div class="lbl">Gastos de ${MES[now.getMonth()]}</div><div class="x big" data-count="${mes}">$0</div><div style="font-size:19px;font-weight:700;margin-top:8px">En ${now.getFullYear()}: <span class="x">${money(anio)}</span></div>`)}
-  <div class="wrap" style="max-width:820px"><button class="btn solid sec" data-act="gasto">Registrar gasto</button>
-    <div class="panel" style="margin-top:16px">${list.map((g) => `<div class="row ${rv()}"><div class="grow"><div class="t ${g.anulado ? 'void' : ''}">${esc(g.concepto)}</div><div class="s">${fdateL(g.fecha)}. ${esc(g.categoria || 'Sin categoría')}, ${esc(g.medio)}${g.obs ? '. ' + esc(g.obs) : ''}</div>${g.anulado ? `<div class="warn">Anulado: ${esc(g.anulado.motivo)}</div>` : ''}</div><span class="x num money-debt ${g.anulado ? 'void' : ''}">−${money(g.monto)}</span>${g.anulado ? '' : `<button class="btn sm" data-act="anular" data-t="gastos" data-id="${g.id}">Anular</button>`}</div>`).join('') || '<div class="row">Aún no hay gastos.</div>'}</div></div>`, 'gastos');
+  <div class="wrap"><button class="btn solid sec" data-act="gasto">Registrar gasto</button>
+    <div class="panel g2" style="margin-top:16px">${list.map((g) => `<div class="row ${rv()}"><div class="grow"><div class="t ${g.anulado ? 'void' : ''}">${esc(g.concepto)}</div><div class="s">${fdateL(g.fecha)}. ${esc(g.categoria || 'Sin categoría')}, ${esc(g.medio)}${g.obs ? '. ' + esc(g.obs) : ''}</div>${g.anulado ? `<div class="warn">Anulado: ${esc(g.anulado.motivo)}</div>` : ''}</div><span class="x num money-debt ${g.anulado ? 'void' : ''}">−${money(g.monto)}</span>${g.anulado ? '' : `<button class="btn sm" data-act="anular" data-t="gastos" data-id="${g.id}">Anular</button>`}</div>`).join('') || '<div class="row">Aún no hay gastos.</div>'}</div></div>`, 'gastos');
 }
 
 /* ---------- Reportes ---------- */
@@ -653,7 +653,7 @@ function vAjustes() {
   const A = db.ajustes;
   const f = (k, l, ph = '', hint = '') => `<label class="field">${l}<input data-aj="${k}" value="${esc(A[k])}" placeholder="${esc(ph)}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
   return shell(`${band(`<h1 class="x">Ajustes</h1>`)}
-  <div class="wrap" style="max-width:760px">
+  <div class="wrap fgrid">
     <section class="sec panel pad"><h2 class="x" style="font-size:18px">Datos del negocio</h2><p style="color:var(--mut);font-size:14px;margin:6px 0 0">Aparecen en el catálogo, en los estados de cuenta y en los textos legales.</p>
       <div class="two">${f('nombre', 'Nombre comercial', 'American Style Co')}${f('ciudad', 'Ciudad', 'Bogotá')}</div>
       ${f('direccion', 'Dirección de contacto')}
