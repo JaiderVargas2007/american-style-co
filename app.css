@@ -77,6 +77,8 @@ h2{margin:0;font-size:20px}
 .seg button.on{background:var(--btn);color:#fff;font-weight:700}
 .seg button.done{background:var(--night);color:#fff}
 .seg button.ok{background:#0A7D50;color:#fff;font-weight:700}
+.seg button.camino{background:#C24A00;color:#fff;font-weight:700}
+.encamino{color:light-dark(#C24A00,#FF8A3D)}
 .tags{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin-top:18px}
 .tag{background:var(--card);clip-path:polygon(22px 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%,0 22px);padding:14px 12px;display:flex;flex-direction:column;gap:7px;position:relative;border:0;text-align:left;color:inherit;font-size:15px}
 button.tag{cursor:pointer}

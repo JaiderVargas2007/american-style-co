@@ -188,7 +188,7 @@ const pill = (m) => `<span class="pill p-${m.nivel}">${esc(m.label)}</span>`;
 const punches = (n, max, total = Math.max(max, n)) => `<span class="punch" aria-label="${n} de ${max} abonos">${Array.from({ length: Math.min(total, 8) }, (_, i) => `<i class="${i < n ? (i >= max ? 'over' : 'on') : ''}"></i>`).join('')}</span>`;
 
 /* ---------- Estado de la interfaz ---------- */
-const ui = { periodo: 'mes', vfiltro: 'todas', vq: '', vper: 'mes', vdesde: isoDay(new Date(Date.now() - 6 * DIA)), vhasta: isoDay(), cq: '', cfiltro: 'Todos', canio: 'Todos', ganio: 'Todos', pq: '', pfiltro: 'Todo', kfiltro: 'todos', kq: '', mfiltro: 'todo', mq: '', mlim: 60, aq: '', alim: 60,
+const ui = { periodo: 'mes', vfiltro: 'todas', ventrega: 'todas', vq: '', vper: 'mes', vdesde: isoDay(new Date(Date.now() - 6 * DIA)), vhasta: isoDay(), cq: '', cfiltro: 'Todos', canio: 'Todos', ganio: 'Todos', pq: '', pfiltro: 'Todo', kfiltro: 'todos', kq: '', mfiltro: 'todo', mq: '', mlim: 60, aq: '', alim: 60,
   r: { per: 'mes', desde: isoDay(new Date(Date.now() - 29 * DIA)), hasta: isoDay(), marca: 'Todas' }, t: { cat: 'Todo', marca: 'Todas', q: '' } };
 let draft = null, cart = [];
 const logged = () => (MODE === 'server' ? SESION : store.get('asc_s') === '1');
@@ -320,17 +320,23 @@ function vVentas() {
   const q = ui.vq;
   const list = [...db.ventas].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((v) => enPeriodo(v.fecha, ui.vper, ui.vdesde, ui.vhasta)).map((v) => { const cu = cuenta(v.clienteId), x = cu.ventas.get(v.id); return { v, x }; })
     .filter(({ v, x }) => ui.vfiltro === 'todas' || (ui.vfiltro === 'anuladas' ? v.anulado : !v.anulado && (ui.vfiltro === 'debe' ? x && x.total > x.pagado : x && x.total <= x.pagado)))
-    .filter(({ v }) => !q || has(`${v.numero} ${cli(v.clienteId)?.nombre} ${v.items.map((i) => descItem(i) + ' ' + i.pedido).join(' ')}`, q));
+    .filter(({ v }) => !q || has(`${v.numero} ${cli(v.clienteId)?.nombre} ${v.items.map((i) => descItem(i) + ' ' + i.pedido + ' ' + (i.codigo || '') + ' ' + (i.guia || '')).join(' ')}`, q));
+  const ent = (v) => (v.entrega === 'Entregado' ? 'Entregado' : 'En camino');
+  const cuentaEnt = (k) => list.filter(({ v }) => !v.anulado && ent(v) === k).length;
+  const lista = list.filter(({ v }) => ui.ventrega === 'todas' || (!v.anulado && ent(v) === ui.ventrega));
   rvn = 0;
   return shell(`${band(`<h1 class="x">Ventas</h1>${searchBox('vq', ui.vq, 'Cliente, número, producto o pedido')}`)}
   <div class="wrap">${tabs('vper', [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['año', 'Este año'], ['todo', 'Todas las fechas'], ['rango', 'Elegir fechas']], ui.vper)}
     ${ui.vper === 'rango' ? `<div class="two"><label class="field">Desde<input type="date" data-in="vdesde" value="${ui.vdesde}"></label><label class="field">Hasta<input type="date" data-in="vhasta" value="${ui.vhasta}"></label></div>` : ''}
     <div class="chips" style="margin-top:12px">${[['todas', 'Todas'], ['debe', 'Con saldo'], ['pagadas', 'Pagadas'], ['anuladas', 'Anuladas']].map(([k, l]) => `<button class="${ui.vfiltro === k ? 'on' : ''}" data-act="set" data-k="vfiltro" data-v="${k}">${l}</button>`).join('')}</div>
-    ${(() => { const vv = list.filter(({ v }) => !v.anulado); const tv = vv.reduce((a, { v }) => a + tot(v), 0), tu = vv.reduce((a, { v }) => a + tot(v) - cost(v), 0); return `<div class="stats sec"><div><small>Ventas</small><b class="x">${vv.length}</b></div><div><small>Vendido</small><b class="x">${money(tv)}</b></div><div><small>Ganancia</small><b class="x money-ok">${money(tu)}</b></div></div>`; })()}
+    <div class="field" style="margin-top:12px">Entrega<div class="chips">${[['todas', 'Todas'], ['En camino', `En camino (${cuentaEnt('En camino')})`], ['Entregado', `Entregado (${cuentaEnt('Entregado')})`]].map(([k, l]) => `<button class="${ui.ventrega === k ? 'on' : ''}" data-act="set" data-k="ventrega" data-v="${k}">${l}</button>`).join('')}</div></div>
+    ${(() => { const vv = lista.filter(({ v }) => !v.anulado), its = vv.flatMap(({ v }) => v.items);
+      const S = (k) => its.reduce((a, i) => a + (+i[k] || 0), 0), tv = vv.reduce((a, { v }) => a + tot(v), 0), tu = vv.reduce((a, { v }) => a + tot(v) - cost(v), 0);
+      return `<div class="stats sec"><div><small>Ventas</small><b class="x">${vv.length}</b></div><div><small>Productos</small><b class="x">${its.length}</b></div><div><small>Vendido</small><b class="x">${money(tv)}</b></div><div><small>Precio de compra</small><b class="x">${money(S('costoU'))}</b></div><div><small>Impuesto</small><b class="x">${money(S('impuesto'))}</b></div><div><small>Envío</small><b class="x">${money(S('envio'))}</b></div><div><small>Empaque</small><b class="x">${money(S('empaque'))}</b></div><div><small>Ganancia</small><b class="x money-ok">${money(tu)}</b></div></div>`; })()}
     <a href="#nueva" class="btn solid sec">Registrar venta</a>
-    <div class="panel" style="margin-top:16px">${list.map(({ v, x }) => { const s = x ? x.total - x.pagado : 0; return `<a class="row ${rv()}" href="#venta-${v.id}">
+    <div class="panel" style="margin-top:16px">${lista.map(({ v, x }) => { const s = x ? x.total - x.pagado : 0; return `<a class="row ${rv()}" href="#venta-${v.id}">
       <div class="grow"><div class="t ${v.anulado ? 'void' : ''}"><span class="x">${v.numero}</span> ${esc(cli(v.clienteId)?.nombre ?? 'Cliente eliminado')}</div><div class="s">${fdate(v.fecha)}. ${esc(v.items.map(descItem).join(' + '))}</div>
-      <div class="s">${v.anulado ? '<b class="warn">Anulada</b>' : s > 0 ? `<span class="money-debt">Debe ${money(s)}</span>` : '<span class="money-ok">Pagada</span>'}. ${v.entrega === 'Entregado' ? '<b class="money-ok">✓ Entregado</b>' : esc(v.entrega === 'Pedido' ? 'En camino' : v.entrega)}</div></div>
+      <div class="s">${v.anulado ? '<b class="warn">Anulada</b>' : s > 0 ? `<span class="money-debt">Debe ${money(s)}</span>` : '<span class="money-ok">Pagada</span>'}. ${v.anulado ? '' : ent(v) === 'Entregado' ? '<b class="money-ok">✓ Entregado</b>' : '<b class="encamino">● En camino</b>'}</div></div>
       ${v.anulado ? '' : punches(x?.abonos.length || 0, v.cuotas)}<span class="x num" style="min-width:96px;text-align:right">${money(tot(v))}</span></a>`; }).join('') || `<div class="row">No hay ventas con ese filtro.</div>`}</div>
   </div>`, 'ventas');
 }
@@ -390,7 +396,7 @@ function vNueva() {
       <label class="field">Comprobante<input data-in="d.comp" value="${esc(d.comp)}" placeholder="Opcional"></label>` : ''}
       ${plan && !d.editId ? `<div class="note">${plan}</div>` : ''}
     </section>
-    <section class="sec"><h2 class="x">Entrega</h2><div class="seg" style="margin-top:10px">${ENTREGAS.map((e) => `<button class="${d.entrega === e ? (e === 'Entregado' ? 'ok' : 'on') : ''}" data-act="dset" data-k="entrega" data-v="${e}">${e}</button>`).join('')}</div>
+    <section class="sec"><h2 class="x">Entrega</h2><div class="seg" style="margin-top:10px">${ENTREGAS.map((e) => `<button class="${d.entrega === e ? (e === 'Entregado' ? 'ok' : 'camino') : ''}" data-act="dset" data-k="entrega" data-v="${e}">${e}</button>`).join('')}</div>
       <label class="field">Observaciones<textarea data-in="d.nota" placeholder="Opcional">${esc(d.nota)}</textarea></label></section>
     ${d.err ? `<p class="err" role="alert">${esc(d.err)}</p>` : ''}
   </div>
@@ -423,7 +429,7 @@ function vVenta(id) {
       </div>
     </article>
     <section class="sec"><h2 class="x" style="font-size:19px;margin-bottom:10px">Entrega</h2>
-      <div class="seg">${ENTREGAS.map((p) => `<button class="${v.entrega === p ? (p === 'Entregado' ? 'ok' : 'on') : ''}" data-act="entrega" data-id="${v.id}" data-v="${p}" ${v.anulado ? 'disabled' : ''}>${p === 'Entregado' && v.entrega === p ? '✓ ' : ''}${p}</button>`).join('')}</div>
+      <div class="seg">${ENTREGAS.map((p) => `<button class="${(v.entrega === 'Entregado' ? 'Entregado' : 'En camino') === p ? (p === 'Entregado' ? 'ok' : 'camino') : ''}" data-act="entrega" data-id="${v.id}" data-v="${p}" ${v.anulado ? 'disabled' : ''}>${p === 'Entregado' && v.entrega === p ? '✓ ' : ''}${p}</button>`).join('')}</div>
       ${v.fechaEntrega ? `<p style="color:var(--mut);font-size:14px">Entregado el ${fdateL(v.fechaEntrega)}</p>` : ''}${v.nota ? `<p class="note">${esc(v.nota)}</p>` : ''}</section>
     ${v.anulado ? '' : `<div class="btns sec"><button class="btn" data-act="editVenta" data-id="${v.id}">Editar venta</button><button class="btn danger" data-act="anular" data-t="ventas" data-id="${v.id}">Anular venta</button></div>`}
   </div>
