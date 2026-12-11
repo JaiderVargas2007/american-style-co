@@ -47,12 +47,15 @@ try {
         }
         case 'productos': {
             $id = id_f($reg);
-            $foto = (string)($reg['foto'] ?? '');
-            if ($foto !== '' && !preg_match('#^uploads/productos/[a-f0-9]{32}\.(webp|jpg)$#', $foto)) $foto = '';
+            $fotos = fotos_in($reg['fotos'] ?? []);
+            $foto = $fotos[0]['url'] ?? '';
+            $cat = ($reg['catalogo'] ?? '') === 'general' ? 'general' : 'stock';
+            $desc = mb_substr(trim((string)($reg['descripcion'] ?? '')), 0, 800);
+            $fj = json_encode($fotos, JSON_UNESCAPED_SLASHES);
             $f = [one_of((string)($reg['marca'] ?? ''), MARCAS, 'Otra'), one_of((string)($reg['categoria'] ?? ''), ajustes_get()['categorias'], ''), str_f($reg, 'tipo', 60, true, 'el tipo'), str_f($reg, 'ref', 120, true, 'la referencia'), str_f($reg, 'tallas', 120), str_f($reg, 'colores', 120), int_f($reg, 'costo'), int_f($reg, 'precio'), int_f($reg, 'stock', 0, 100000), empty($reg['visible']) ? 0 : 1, $foto];
             if ($f[7] <= 0) fail('Falta el precio de venta.');
-            if (existe('productos', $id)) $pdo->prepare('UPDATE productos SET marca=?, categoria=?, tipo=?, ref=?, tallas=?, colores=?, costo=?, precio=?, stock=?, visible=?, foto=? WHERE id=?')->execute([...$f, $id]);
-            else $pdo->prepare('INSERT INTO productos (marca, categoria, tipo, ref, tallas, colores, costo, precio, stock, visible, foto, id, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')->execute([...$f, $id]);
+            if (existe('productos', $id)) $pdo->prepare('UPDATE productos SET marca=?, categoria=?, tipo=?, ref=?, tallas=?, colores=?, costo=?, precio=?, stock=?, visible=?, foto=?, fotos=?, catalogo=?, descripcion=? WHERE id=?')->execute([...$f, $fj, $cat, $desc, $id]);
+            else $pdo->prepare('INSERT INTO productos (marca, categoria, tipo, ref, tallas, colores, costo, precio, stock, visible, foto, fotos, catalogo, descripcion, id, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')->execute([...$f, $fj, $cat, $desc, $id]);
             break;
         }
         case 'ventas': {

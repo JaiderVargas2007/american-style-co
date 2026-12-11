@@ -27,7 +27,7 @@ if ((int)$s->fetchColumn() >= 5) fail('Recibimos varios pedidos desde tu conexiÃ
 
 $pedidos = is_array($b['items'] ?? null) ? array_slice($b['items'], 0, 20) : [];
 $items = [];
-$q = db()->prepare('SELECT id, tipo, ref, precio, tallas FROM productos WHERE id = ? AND visible = 1 AND stock > 0');
+$q = db()->prepare('SELECT id, tipo, ref, precio, tallas FROM productos WHERE id = ? AND visible = 1 AND (stock > 0 OR catalogo = \'general\')');
 foreach ($pedidos as $it) {
     if (!is_array($it)) continue;
     $pid = (string)($it['pid'] ?? '');

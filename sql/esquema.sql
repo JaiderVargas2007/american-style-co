@@ -53,7 +53,11 @@ CREATE TABLE IF NOT EXISTS productos (
   stock INT NOT NULL DEFAULT 0,
   visible TINYINT(1) NOT NULL DEFAULT 1,
   foto VARCHAR(255) NOT NULL DEFAULT '',
-  creado DATETIME NOT NULL
+  fotos TEXT NULL,
+  catalogo VARCHAR(10) NOT NULL DEFAULT 'stock',
+  descripcion TEXT NULL,
+  creado DATETIME NOT NULL,
+  INDEX (catalogo)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS ventas (

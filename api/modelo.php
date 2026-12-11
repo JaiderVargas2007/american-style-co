@@ -21,8 +21,26 @@ function anulado_in(array $reg): array {
 function cliente_out(array $r): array {
     return ['id' => $r['id'], 'codigo' => $r['codigo'], 'nombre' => $r['nombre'], 'telefono' => $r['telefono'], 'cedula' => $r['cedula'], 'ciudad' => $r['ciudad'], 'unidad' => $r['unidad'], 'direccion' => $r['direccion'] ?? '', 'origen' => $r['origen'], 'ref' => $r['ref'], 'obs' => $r['obs'] ?? '', 'creado' => dt_out($r['creado'])];
 }
+/** Fotos del producto con su encuadre. Si solo hay la foto vieja, la devuelve como única foto. */
+function fotos_out(array $r): array {
+    $f = json_decode((string)($r['fotos'] ?? ''), true);
+    if (is_array($f) && $f) return $f;
+    return $r['foto'] ? [['url' => $r['foto']]] : [];
+}
+/** Valida las fotos que manda el panel: solo archivos subidos al servidor, máximo 12, encuadre dentro de rango. */
+function fotos_in($v): array {
+    $out = [];
+    foreach (is_array($v) ? array_slice($v, 0, 12) : [] as $f) {
+        if (!is_array($f)) continue;
+        $url = (string)($f['url'] ?? '');
+        if (!preg_match('#^uploads/productos/[a-f0-9]{32}\.(webp|jpg)$#', $url)) continue;
+        $n = fn($k, $a, $b, $d) => is_numeric($f[$k] ?? null) ? max($a, min($b, round((float)$f[$k], 2))) : $d;
+        $out[] = ['url' => $url, 'fit' => ($f['fit'] ?? '') === 'contain' ? 'contain' : 'cover', 'zoom' => $n('zoom', 1, 3, 1), 'x' => $n('x', 0, 100, 50), 'y' => $n('y', 0, 100, 50)];
+    }
+    return $out;
+}
 function producto_out(array $r): array {
-    return ['id' => $r['id'], 'marca' => $r['marca'], 'categoria' => $r['categoria'], 'tipo' => $r['tipo'], 'ref' => $r['ref'], 'tallas' => $r['tallas'], 'colores' => $r['colores'], 'costo' => (int)$r['costo'], 'precio' => (int)$r['precio'], 'stock' => (int)$r['stock'], 'visible' => (bool)$r['visible'], 'foto' => $r['foto'], 'creado' => dt_out($r['creado'])];
+    return ['id' => $r['id'], 'marca' => $r['marca'], 'categoria' => $r['categoria'], 'tipo' => $r['tipo'], 'ref' => $r['ref'], 'tallas' => $r['tallas'], 'colores' => $r['colores'], 'costo' => (int)$r['costo'], 'precio' => (int)$r['precio'], 'stock' => (int)$r['stock'], 'visible' => (bool)$r['visible'], 'foto' => $r['foto'], 'fotos' => fotos_out($r), 'catalogo' => ($r['catalogo'] ?? 'stock') === 'general' ? 'general' : 'stock', 'descripcion' => $r['descripcion'] ?? '', 'creado' => dt_out($r['creado'])];
 }
 function item_out(array $r): array {
     return ['pid' => $r['producto_id'] ?: '', 'marca' => $r['marca'], 'genero' => $r['genero'], 'tipo' => $r['tipo'], 'ref' => $r['ref'], 'codigo' => $r['codigo'] ?? '', 'talla' => $r['talla'], 'tallaUS' => $r['talla_us'], 'color' => $r['color'], 'costoU' => (int)$r['costo_u'], 'impuesto' => (int)$r['impuesto'], 'envio' => (int)$r['envio'], 'empaque' => (int)$r['empaque'], 'precio' => (int)$r['precio'], 'pedido' => $r['pedido'], 'guia' => $r['guia']];
