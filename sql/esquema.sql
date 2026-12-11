@@ -32,11 +32,12 @@ CREATE TABLE IF NOT EXISTS clientes (
   cedula VARCHAR(20) NOT NULL DEFAULT '',
   ciudad VARCHAR(80) NOT NULL DEFAULT '',
   unidad VARCHAR(80) NOT NULL DEFAULT '',
+  direccion VARCHAR(150) NOT NULL DEFAULT '',
   origen VARCHAR(30) NOT NULL DEFAULT 'Otro',
   ref VARCHAR(150) NOT NULL DEFAULT '',
   obs TEXT NULL,
   creado DATETIME NOT NULL,
-  INDEX (telefono), INDEX (nombre)
+  INDEX (telefono), INDEX (nombre), INDEX (cedula)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS productos (
@@ -62,7 +63,7 @@ CREATE TABLE IF NOT EXISTS ventas (
   fecha DATETIME NOT NULL,
   vendedor VARCHAR(60) NOT NULL DEFAULT '',
   cuotas TINYINT NOT NULL DEFAULT 1,
-  entrega VARCHAR(20) NOT NULL DEFAULT 'Pedido',
+  entrega VARCHAR(20) NOT NULL DEFAULT 'En camino',
   fecha_entrega DATETIME NULL,
   nota TEXT NULL,
   anulado_fecha DATETIME NULL,
@@ -80,6 +81,7 @@ CREATE TABLE IF NOT EXISTS venta_items (
   genero VARCHAR(10) NOT NULL DEFAULT '',
   tipo VARCHAR(60) NOT NULL DEFAULT '',
   ref VARCHAR(120) NOT NULL DEFAULT '',
+  codigo VARCHAR(60) NOT NULL DEFAULT '',
   talla VARCHAR(20) NOT NULL DEFAULT '',
   talla_us VARCHAR(20) NOT NULL DEFAULT '',
   color VARCHAR(60) NOT NULL DEFAULT '',

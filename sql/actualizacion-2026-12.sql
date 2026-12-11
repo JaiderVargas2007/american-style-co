@@ -1,0 +1,7 @@
+-- Solo si ya habías importado esquema.sql antes de diciembre de 2026.
+-- En phpMyAdmin: entra a la base, pestaña SQL, pega esto y ejecuta. Se corre una sola vez.
+ALTER TABLE clientes ADD COLUMN direccion VARCHAR(150) NOT NULL DEFAULT '' AFTER unidad;
+ALTER TABLE clientes ADD INDEX (cedula);
+ALTER TABLE venta_items ADD COLUMN codigo VARCHAR(60) NOT NULL DEFAULT '' AFTER ref;
+ALTER TABLE ventas ALTER entrega SET DEFAULT 'En camino';
+UPDATE ventas SET entrega = 'En camino' WHERE entrega = 'Pedido';

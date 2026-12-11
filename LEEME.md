@@ -20,6 +20,10 @@ Si abres `index.html` sin PHP, entra en **modo de prueba**: guarda todo solo en 
 
 Para empezar de cero: en phpMyAdmin borra la base `asc_db`, créala otra vez e importa `esquema.sql`.
 
+## Si ya habías importado la base antes de diciembre de 2026
+
+Abre phpMyAdmin → tu base → pestaña **SQL**, pega el contenido de `sql/actualizacion-2026-12.sql` y ejecútalo una sola vez. Agrega la dirección del cliente y el código de producto. Si vas a importar la base desde cero, no hace falta.
+
 ## Subir a Hostinger
 
 1. hPanel → **Bases de datos → MySQL**: crea la base, el usuario y la contraseña. Anota los tres (Hostinger les pone un prefijo, por ejemplo `u123456_asc`).

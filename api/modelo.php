@@ -5,7 +5,8 @@ declare(strict_types=1);
 const ORIGENES = ['Referido', 'Contacto directo', 'Redes sociales', 'Otro'];
 const MARCAS = ['Columbia', '5.11', 'Otra'];
 const CATS = ['Caballeros', 'Damas', 'Calzado', 'Accesorios', 'Gorras'];
-const ENTREGAS = ['Pedido', 'En camino', 'Entregado'];
+const ENTREGAS = ['En camino', 'Entregado'];
+const GENEROS = ['Hombre', 'Mujer', 'Unisex'];
 const ESTADOS_PEDIDO = ['Pendiente', 'Aprobado', 'Rechazado'];
 
 function anulado_out(array $r): ?array {
@@ -18,16 +19,16 @@ function anulado_in(array $reg): array {
 }
 
 function cliente_out(array $r): array {
-    return ['id' => $r['id'], 'codigo' => $r['codigo'], 'nombre' => $r['nombre'], 'telefono' => $r['telefono'], 'cedula' => $r['cedula'], 'ciudad' => $r['ciudad'], 'unidad' => $r['unidad'], 'origen' => $r['origen'], 'ref' => $r['ref'], 'obs' => $r['obs'] ?? '', 'creado' => dt_out($r['creado'])];
+    return ['id' => $r['id'], 'codigo' => $r['codigo'], 'nombre' => $r['nombre'], 'telefono' => $r['telefono'], 'cedula' => $r['cedula'], 'ciudad' => $r['ciudad'], 'unidad' => $r['unidad'], 'direccion' => $r['direccion'] ?? '', 'origen' => $r['origen'], 'ref' => $r['ref'], 'obs' => $r['obs'] ?? '', 'creado' => dt_out($r['creado'])];
 }
 function producto_out(array $r): array {
     return ['id' => $r['id'], 'marca' => $r['marca'], 'categoria' => $r['categoria'], 'tipo' => $r['tipo'], 'ref' => $r['ref'], 'tallas' => $r['tallas'], 'colores' => $r['colores'], 'costo' => (int)$r['costo'], 'precio' => (int)$r['precio'], 'stock' => (int)$r['stock'], 'visible' => (bool)$r['visible'], 'foto' => $r['foto'], 'creado' => dt_out($r['creado'])];
 }
 function item_out(array $r): array {
-    return ['pid' => $r['producto_id'] ?: '', 'marca' => $r['marca'], 'genero' => $r['genero'], 'tipo' => $r['tipo'], 'ref' => $r['ref'], 'talla' => $r['talla'], 'tallaUS' => $r['talla_us'], 'color' => $r['color'], 'costoU' => (int)$r['costo_u'], 'impuesto' => (int)$r['impuesto'], 'envio' => (int)$r['envio'], 'empaque' => (int)$r['empaque'], 'precio' => (int)$r['precio'], 'pedido' => $r['pedido'], 'guia' => $r['guia']];
+    return ['pid' => $r['producto_id'] ?: '', 'marca' => $r['marca'], 'genero' => $r['genero'], 'tipo' => $r['tipo'], 'ref' => $r['ref'], 'codigo' => $r['codigo'] ?? '', 'talla' => $r['talla'], 'tallaUS' => $r['talla_us'], 'color' => $r['color'], 'costoU' => (int)$r['costo_u'], 'impuesto' => (int)$r['impuesto'], 'envio' => (int)$r['envio'], 'empaque' => (int)$r['empaque'], 'precio' => (int)$r['precio'], 'pedido' => $r['pedido'], 'guia' => $r['guia']];
 }
 function venta_out(array $r, array $items): array {
-    return ['id' => $r['id'], 'numero' => $r['numero'], 'clienteId' => $r['cliente_id'], 'fecha' => dt_out($r['fecha']), 'vendedor' => $r['vendedor'], 'cuotas' => (int)$r['cuotas'], 'entrega' => $r['entrega'], 'fechaEntrega' => dt_out($r['fecha_entrega']) ?? '', 'nota' => $r['nota'] ?? '', 'items' => $items, 'anulado' => anulado_out($r)];
+    return ['id' => $r['id'], 'numero' => $r['numero'], 'clienteId' => $r['cliente_id'], 'fecha' => dt_out($r['fecha']), 'vendedor' => $r['vendedor'], 'cuotas' => (int)$r['cuotas'], 'entrega' => $r['entrega'] === 'Pedido' ? 'En camino' : $r['entrega'], 'fechaEntrega' => dt_out($r['fecha_entrega']) ?? '', 'nota' => $r['nota'] ?? '', 'items' => $items, 'anulado' => anulado_out($r)];
 }
 function pago_out(array $r): array {
     return ['id' => $r['id'], 'ref' => $r['ref'], 'clienteId' => $r['cliente_id'], 'fecha' => dt_out($r['fecha']), 'total' => (int)$r['total'], 'descuento' => (int)$r['descuento'], 'medio' => $r['medio'], 'entidad' => $r['entidad'], 'comp' => $r['comp'], 'obs' => $r['obs'], 'ventaId' => $r['venta_id'] ?? '', 'creado' => dt_out($r['creado']), 'anulado' => anulado_out($r)];

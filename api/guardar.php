@@ -33,11 +33,15 @@ try {
             $tel = preg_replace('/\D/', '', (string)($reg['telefono'] ?? ''));
             if ($tel !== '' && (strlen($tel) < 7 || strlen($tel) > 12)) fail('El teléfono debe tener entre 7 y 12 números.');
             if ($tel !== '') { $s = $pdo->prepare('SELECT nombre FROM clientes WHERE telefono = ? AND id <> ?'); $s->execute([$tel, $id]); if ($o = $s->fetchColumn()) fail("Ese teléfono ya es de $o."); }
-            $f = [$nombre, $tel, substr(preg_replace('/\D/', '', (string)($reg['cedula'] ?? '')), 0, 20), str_f($reg, 'ciudad', 80), str_f($reg, 'unidad', 80), one_of((string)($reg['origen'] ?? ''), ORIGENES, 'Otro'), str_f($reg, 'ref', 150), str_f($reg, 'obs', 2000)];
+            $ced = substr(preg_replace('/\D/', '', (string)($reg['cedula'] ?? '')), 0, 20);
+            if ($ced !== '') { $s = $pdo->prepare('SELECT nombre FROM clientes WHERE cedula = ? AND id <> ?'); $s->execute([$ced, $id]); if ($o = $s->fetchColumn()) fail("Esa cédula ya es de $o."); }
+            $s = $pdo->prepare('SELECT codigo FROM clientes WHERE LOWER(TRIM(nombre)) = LOWER(?) AND id <> ?'); $s->execute([preg_replace('/\s+/u', ' ', $nombre), $id]);
+            if ($o = $s->fetchColumn()) fail("Ya hay un cliente con ese mismo nombre ($o).");
+            $f = [$nombre, $tel, substr(preg_replace('/\D/', '', (string)($reg['cedula'] ?? '')), 0, 20), str_f($reg, 'ciudad', 80), str_f($reg, 'unidad', 80), str_f($reg, 'direccion', 150), one_of((string)($reg['origen'] ?? ''), ORIGENES, 'Otro'), str_f($reg, 'ref', 150), str_f($reg, 'obs', 2000)];
             if (existe('clientes', $id)) {
-                $pdo->prepare('UPDATE clientes SET nombre=?, telefono=?, cedula=?, ciudad=?, unidad=?, origen=?, ref=?, obs=? WHERE id=?')->execute([...$f, $id]);
+                $pdo->prepare('UPDATE clientes SET nombre=?, telefono=?, cedula=?, ciudad=?, unidad=?, direccion=?, origen=?, ref=?, obs=? WHERE id=?')->execute([...$f, $id]);
             } else {
-                $pdo->prepare('INSERT INTO clientes (nombre, telefono, cedula, ciudad, unidad, origen, ref, obs, id, codigo, creado) VALUES (?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')->execute([...$f, $id, next_code('cliente', 'CLI-', 4)]);
+                $pdo->prepare('INSERT INTO clientes (nombre, telefono, cedula, ciudad, unidad, direccion, origen, ref, obs, id, codigo, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')->execute([...$f, $id, next_code('cliente', 'CLI-', 4)]);
             }
             break;
         }
@@ -58,7 +62,7 @@ try {
             $items = is_array($reg['items'] ?? null) ? $reg['items'] : [];
             if (!$items || count($items) > 40) fail('La venta debe tener entre 1 y 40 productos.');
             [$anF, $anM] = anulado_in($reg);
-            $f = [$cid, dt_in((string)($reg['fecha'] ?? '')) ?? gmdate('Y-m-d H:i:s'), str_f($reg, 'vendedor', 60), int_f($reg, 'cuotas', 1, 5), one_of((string)($reg['entrega'] ?? ''), ENTREGAS, 'Pedido'), dt_in($reg['fechaEntrega'] ?? null), str_f($reg, 'nota', 2000), $anF, $anM];
+            $f = [$cid, dt_in((string)($reg['fecha'] ?? '')) ?? gmdate('Y-m-d H:i:s'), str_f($reg, 'vendedor', 60), int_f($reg, 'cuotas', 1, 5), one_of((string)($reg['entrega'] ?? ''), ENTREGAS, 'En camino'), dt_in($reg['fechaEntrega'] ?? null), str_f($reg, 'nota', 2000), $anF, $anM];
             $nuevo = !existe('ventas', $id);
             if (!$nuevo) {
                 $s = $pdo->prepare('SELECT anulado_fecha FROM ventas WHERE id = ?'); $s->execute([$id]);
@@ -69,13 +73,14 @@ try {
                 $pdo->prepare('INSERT INTO ventas (cliente_id, fecha, vendedor, cuotas, entrega, fecha_entrega, nota, anulado_fecha, anulado_motivo, id, numero) VALUES (?,?,?,?,?,?,?,?,?,?,?)')->execute([...$f, $id, next_code('venta', 'V-', 4)]);
             }
             $pdo->prepare('DELETE FROM venta_items WHERE venta_id = ?')->execute([$id]);
-            $ins = $pdo->prepare('INSERT INTO venta_items (venta_id, orden, producto_id, marca, genero, tipo, ref, talla, talla_us, color, costo_u, impuesto, envio, empaque, precio, pedido, guia) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+            $ins = $pdo->prepare('INSERT INTO venta_items (venta_id, orden, producto_id, marca, genero, tipo, ref, codigo, talla, talla_us, color, costo_u, impuesto, envio, empaque, precio, pedido, guia) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
             foreach (array_values($items) as $k => $it) {
                 if (!is_array($it)) continue;
                 $pid = preg_match('/^[a-zA-Z0-9_-]{1,20}$/', (string)($it['pid'] ?? '')) ? $it['pid'] : null;
                 $precio = int_f($it, 'precio');
                 if ($precio <= 0) fail('Cada producto necesita precio de venta.');
-                $ins->execute([$id, $k, $pid, str_f($it, 'marca', 30), str_f($it, 'genero', 10), str_f($it, 'tipo', 60), str_f($it, 'ref', 120), str_f($it, 'talla', 20), str_f($it, 'tallaUS', 20), str_f($it, 'color', 60), int_f($it, 'costoU'), int_f($it, 'impuesto'), int_f($it, 'envio'), int_f($it, 'empaque'), $precio, str_f($it, 'pedido', 60), str_f($it, 'guia', 80)]);
+                if (trim((string)($it['pedido'] ?? '')) === '') fail('Cada producto necesita el número de orden de compra.');
+                $ins->execute([$id, $k, $pid, str_f($it, 'marca', 30), one_of((string)($it['genero'] ?? ''), GENEROS, 'Unisex'), str_f($it, 'tipo', 60), str_f($it, 'ref', 120), str_f($it, 'codigo', 60), str_f($it, 'talla', 20), str_f($it, 'tallaUS', 20), str_f($it, 'color', 60), int_f($it, 'costoU'), int_f($it, 'impuesto'), int_f($it, 'envio'), int_f($it, 'empaque'), $precio, str_f($it, 'pedido', 60), str_f($it, 'guia', 80)]);
             }
             break;
         }
