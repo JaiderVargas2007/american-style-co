@@ -16,7 +16,8 @@ if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP
 $src = @imagecreatefromstring((string)file_get_contents($f['tmp_name']));
 if (!$src) fail('No se pudo leer la imagen.');
 $w = imagesx($src); $h = imagesy($src);
-$k = min(1, 1000 / max($w, $h));
+$max = ($_POST['uso'] ?? '') === 'banner' ? 1800 : 1000; // los banners son anchos
+$k = min(1, $max / max($w, $h));
 $nw = (int)round($w * $k); $nh = (int)round($h * $k);
 $dst = imagecreatetruecolor($nw, $nh);
 imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));

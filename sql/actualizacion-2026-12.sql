@@ -6,3 +6,4 @@ ALTER TABLE venta_items ADD COLUMN codigo VARCHAR(60) NOT NULL DEFAULT '' AFTER 
 ALTER TABLE ventas ALTER entrega SET DEFAULT 'En camino';
 UPDATE ventas SET entrega = 'En camino' WHERE entrega = 'Pedido';
 ALTER TABLE productos ADD COLUMN fotos TEXT NULL AFTER foto, ADD COLUMN catalogo VARCHAR(10) NOT NULL DEFAULT 'stock' AFTER fotos, ADD COLUMN descripcion TEXT NULL AFTER catalogo, ADD INDEX (catalogo);
+ALTER TABLE productos ADD COLUMN detalle TEXT NULL AFTER descripcion;

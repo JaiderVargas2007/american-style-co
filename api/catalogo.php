@@ -12,4 +12,4 @@ $productos = array_map(fn($r) => [
     'disponible' => $r['catalogo'] === 'general' || (int)$r['stock'] > 0, 'foto' => $r['foto'], 'fotos' => fotos_out($r), 'creado' => dt_out($r['creado']),
 ], $rows);
 $a = ajustes_get();
-out(['productos' => $productos, 'negocio' => array_intersect_key($a, array_flip(['nombre', 'ciudad', 'direccion', 'whatsapp', 'facebook', 'instagram', 'tiktok', 'categorias']))]);
+out(['productos' => $productos, 'negocio' => array_intersect_key($a, array_flip(['nombre', 'ciudad', 'direccion', 'whatsapp', 'facebook', 'instagram', 'tiktok', 'categorias', 'banners']))]);

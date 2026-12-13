@@ -54,8 +54,8 @@ try {
             $fj = json_encode($fotos, JSON_UNESCAPED_SLASHES);
             $f = [one_of((string)($reg['marca'] ?? ''), MARCAS, 'Otra'), one_of((string)($reg['categoria'] ?? ''), ajustes_get()['categorias'], ''), str_f($reg, 'tipo', 60, true, 'el tipo'), str_f($reg, 'ref', 120, true, 'la referencia'), str_f($reg, 'tallas', 120), str_f($reg, 'colores', 120), int_f($reg, 'costo'), int_f($reg, 'precio'), int_f($reg, 'stock', 0, 100000), empty($reg['visible']) ? 0 : 1, $foto];
             if ($f[7] <= 0) fail('Falta el precio de venta.');
-            if (existe('productos', $id)) $pdo->prepare('UPDATE productos SET marca=?, categoria=?, tipo=?, ref=?, tallas=?, colores=?, costo=?, precio=?, stock=?, visible=?, foto=?, fotos=?, catalogo=?, descripcion=? WHERE id=?')->execute([...$f, $fj, $cat, $desc, $id]);
-            else $pdo->prepare('INSERT INTO productos (marca, categoria, tipo, ref, tallas, colores, costo, precio, stock, visible, foto, fotos, catalogo, descripcion, id, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')->execute([...$f, $fj, $cat, $desc, $id]);
+            if (existe('productos', $id)) $pdo->prepare('UPDATE productos SET marca=?, categoria=?, tipo=?, ref=?, tallas=?, colores=?, costo=?, precio=?, stock=?, visible=?, foto=?, fotos=?, catalogo=?, descripcion=?, detalle=? WHERE id=?')->execute([...$f, $fj, $cat, $desc, detalle_in($reg), $id]);
+            else $pdo->prepare('INSERT INTO productos (marca, categoria, tipo, ref, tallas, colores, costo, precio, stock, visible, foto, fotos, catalogo, descripcion, detalle, id, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')->execute([...$f, $fj, $cat, $desc, detalle_in($reg), $id]);
             break;
         }
         case 'ventas': {
@@ -98,11 +98,15 @@ try {
             $vid = preg_match('/^[a-zA-Z0-9_-]{1,20}$/', $vid) && existe('ventas', $vid) ? $vid : null;
             [$anF, $anM] = anulado_in($reg);
             if (existe('pagos', $id)) {
-                // Un abono guardado solo se puede anular; los montos no cambian.
                 $s = $pdo->prepare('SELECT anulado_fecha FROM pagos WHERE id = ?'); $s->execute([$id]);
-                if ($anF && !$s->fetchColumn()) {
+                $yaAnulado = (bool)$s->fetchColumn();
+                if ($anF && !$yaAnulado) {
                     $pdo->prepare('UPDATE pagos SET anulado_fecha = ?, anulado_motivo = ? WHERE id = ?')->execute([$anF, $anM, $id]);
                     historial('Abono anulado', (string)($reg['ref'] ?? $id) . ": $anM", $user['usuario']);
+                } elseif (!$anF && !$yaAnulado) {
+                    // Editar un abono: la REF y la fecha de creación no cambian. Un abono anulado ya no se edita.
+                    $pdo->prepare('UPDATE pagos SET cliente_id=?, fecha=?, total=?, descuento=?, medio=?, entidad=?, comp=?, obs=?, venta_id=? WHERE id=?')
+                        ->execute([$cid, dt_in((string)($reg['fecha'] ?? '')) ?? gmdate('Y-m-d H:i:s'), $total, $desc, str_f($reg, 'medio', 20), str_f($reg, 'entidad', 30), str_f($reg, 'comp', 60), str_f($reg, 'obs', 500), $vid, $id]);
                 }
             } else {
                 $pdo->prepare('INSERT INTO pagos (id, ref, cliente_id, fecha, total, descuento, medio, entidad, comp, obs, venta_id, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')
@@ -114,8 +118,17 @@ try {
             $id = id_f($reg);
             [$anF, $anM] = anulado_in($reg);
             if (existe('gastos', $id)) {
-                $pdo->prepare('UPDATE gastos SET anulado_fecha = COALESCE(anulado_fecha, ?), anulado_motivo = COALESCE(anulado_motivo, ?) WHERE id = ?')->execute([$anF, $anM, $id]);
-                if ($anF) historial('Gasto anulado', mb_substr((string)($reg['concepto'] ?? $id), 0, 80) . ": $anM", $user['usuario']);
+                $s = $pdo->prepare('SELECT anulado_fecha FROM gastos WHERE id = ?'); $s->execute([$id]);
+                $yaAnulado = (bool)$s->fetchColumn();
+                if ($anF && !$yaAnulado) {
+                    $pdo->prepare('UPDATE gastos SET anulado_fecha = ?, anulado_motivo = ? WHERE id = ?')->execute([$anF, $anM, $id]);
+                    historial('Gasto anulado', mb_substr((string)($reg['concepto'] ?? $id), 0, 80) . ": $anM", $user['usuario']);
+                } elseif (!$anF && !$yaAnulado) {
+                    $monto = int_f($reg, 'monto');
+                    if ($monto <= 0) fail('Falta el valor del gasto.');
+                    $pdo->prepare('UPDATE gastos SET fecha=?, concepto=?, categoria=?, monto=?, medio=?, obs=? WHERE id=?')
+                        ->execute([dt_in((string)($reg['fecha'] ?? '')) ?? gmdate('Y-m-d H:i:s'), str_f($reg, 'concepto', 150, true, 'el concepto'), str_f($reg, 'categoria', 40), $monto, str_f($reg, 'medio', 20), str_f($reg, 'obs', 500), $id]);
+                }
             } else {
                 $monto = int_f($reg, 'monto');
                 if ($monto <= 0) fail('Falta el valor del gasto.');
@@ -140,6 +153,7 @@ try {
             $a['vendedores'] = array_values(array_slice(array_filter(array_map(fn($v) => mb_substr(trim((string)$v), 0, 60), is_array($reg['vendedores'] ?? null) ? $reg['vendedores'] : [])), 0, 20));
             $cs = []; foreach ((is_array($reg['categorias'] ?? null) ? $reg['categorias'] : []) as $c) { $c = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$c)), 0, 40); if ($c !== '' && !in_array(mb_strtolower($c), array_map('mb_strtolower', $cs), true)) $cs[] = $c; }
             $a['categorias'] = $cs ? array_slice($cs, 0, 30) : CATS;
+            $a['banners'] = banners_in($reg['banners'] ?? []);
             $pdo->prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)')->execute(['negocio', json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
             $pdo->commit();
             out(['ok' => true, 'reg' => $a]);
