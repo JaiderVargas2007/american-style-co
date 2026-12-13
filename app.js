@@ -125,7 +125,7 @@ function seed() {
     { id: 'g3', fecha: ago(28), concepto: 'Logo', categoria: 'Publicidad', monto: 200000, medio: 'Efectivo', obs: '' },
     { id: 'g4', fecha: ago(3), concepto: 'Tarjetas de presentación', categoria: 'Publicidad', monto: 130000, medio: 'Efectivo', obs: '' },
   ];
-  return { v: 2, clientes, productos, ventas, pagos, gastos, pedidos: [], historial: [], ajustes: { nombre: 'American Style Co', responsable: '', ciudad: 'Bogotá', direccion: '', whatsapp: '3208109722', facebook: 'https://www.facebook.com/share/1HBCheonKe/', instagram: 'https://www.instagram.com/american.style.co/', tiktok: 'https://www.tiktok.com/@american.style.co', vendedores: ['Blanca'], categorias: [...CATS], banners: { stock: [], general: [] } } };
+  return { v: 2, clientes, productos, ventas, pagos, gastos, pedidos: [], historial: [], ajustes: { nombre: 'American Style Co', responsable: '', ciudad: 'Bogotá', direccion: '', whatsapp: '3208109722', facebook: 'https://www.facebook.com/share/1HBCheonKe/', instagram: 'https://www.instagram.com/american.style.co/', tiktok: 'https://www.tiktok.com/@american.style.co', vendedores: [], categorias: [...CATS], banners: { stock: [], general: [] } } };
 }
 const vacio = () => { const s = seed(); return { ...s, clientes: [], productos: [], ventas: [], pagos: [], gastos: [], pedidos: [], historial: [] }; };
 let db;
@@ -372,7 +372,7 @@ function cliResults(q, act, max = 8) {
     + (l.length > max ? `<div class="row s">${l.length - max} más. Escribe más letras para afinar.</div>` : '') || '<div class="row">No hay clientes con ese nombre. Créalo con el botón de abajo.</div>';
 }
 function newDraft() {
-  return { cq: '', clienteId: '', fecha: isoDay(), vendedor: db.ajustes.vendedores[0] || '', items: [item({})], cuotas: 5, inicial: '', medio: 'Bre-B', entidad: 'Falabella', comp: '', entrega: 'En camino', nota: '', err: '', pedidoId: '', editId: '' };
+  return { cq: '', clienteId: '', fecha: isoDay(), vendedor: '', items: [item({})], cuotas: 5, inicial: '', medio: 'Bre-B', entidad: 'Falabella', comp: '', entrega: 'En camino', nota: '', err: '', pedidoId: '', editId: '' };
 }
 function vNueva() {
   if (!draft) draft = newDraft();
@@ -388,8 +388,7 @@ function vNueva() {
         : `<label class="search" style="background:var(--card);color:var(--ink);border:2px solid var(--line)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input data-in="d.cq" value="${esc(d.cq || '')}" placeholder="Buscar cliente por nombre, teléfono o unidad" aria-label="Buscar cliente" style="color:var(--ink)"></label>
         <div class="panel" style="margin-top:8px">${cliResults(d.cq, 'pickCli')}</div>`}
       <button class="btn" style="margin-top:10px" data-act="cliente">Cliente nuevo</button>
-      <div class="two"><label class="field">Fecha de la venta<input type="date" data-in="d.fecha" value="${d.fecha}"><span class="hint">Puedes registrar ventas de días o años anteriores.</span></label>
-      <label class="field">Vendedor<input data-in="d.vendedor" list="vend" value="${esc(d.vendedor)}"><datalist id="vend">${db.ajustes.vendedores.map((v) => `<option value="${esc(v)}">`).join('')}</datalist></label></div>
+      <label class="field">Fecha de la venta<input type="date" data-in="d.fecha" value="${d.fecha}"><span class="hint">Puedes registrar ventas de días o años anteriores.</span></label>
     </section>
     <section class="sec"><h2 class="x">Productos</h2><p style="color:var(--mut);margin:4px 0 0;font-size:14px">Escribe el producto como lo pediste al proveedor. Si está en stock, puedes tomarlo del catálogo.</p>
       ${d.items.map((it, i) => { const c = costoItem(it), m = it.precio ? (it.precio - c) / it.precio : 0; return `<div class="panel pad" style="margin-top:12px">
@@ -437,7 +436,7 @@ function vVenta(id) {
   <div class="wrap fgrid" style="margin-top:16px;padding-bottom:110px">
     ${v.anulado ? `<p class="note warn" style="font-size:15px">Venta anulada el ${fdate(v.anulado.fecha)}. Motivo: ${esc(v.anulado.motivo)}. No suma en reportes ni en la cuenta del cliente.</p>` : ''}
     <article class="ticket rv ${v.anulado ? 'void' : ''}">
-      <div class="tk"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><div style="font-size:18px;font-weight:700">${esc(c?.nombre ?? 'Cliente eliminado')}</div><div style="color:var(--mut)">${fdateL(v.fecha)}${v.vendedor ? `. Vendió ${esc(v.vendedor)}` : ''}</div></div>
+      <div class="tk"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><div style="font-size:18px;font-weight:700">${esc(c?.nombre ?? 'Cliente eliminado')}</div><div style="color:var(--mut)">${fdateL(v.fecha)}</div></div>
         <span class="pill" style="background:${v.anulado ? '#4A5D73' : S > 0 ? '#C24A00' : '#0A7D50'};color:#fff">${v.anulado ? 'Anulada' : S > 0 ? 'Debe' : 'Pagada'}</span></div>
         ${c ? `<a href="#cliente-${c.id}" style="display:inline-block;margin-top:8px;font-weight:700">Ver cuenta completa del cliente</a>` : ''}</div>
       <div class="cut"></div>
@@ -734,7 +733,6 @@ function vAjustes() {
       ${f('whatsapp', 'WhatsApp del negocio', '3208109722', 'A este número llegan los pedidos del catálogo, los reclamos y las consultas de datos personales.')}
       <h3 style="margin:20px 0 0;font-size:16px">Redes sociales</h3><p style="color:var(--mut);font-size:14px;margin:4px 0 0">Copia el enlace completo de cada perfil. Aparecen como iconos en el catálogo.</p>
       ${f('facebook', 'Facebook', 'https://facebook.com/…')}${f('instagram', 'Instagram', 'https://instagram.com/…')}${f('tiktok', 'TikTok', 'https://tiktok.com/@…')}
-      <label class="field">Vendedores<input data-aj="vendedores" value="${esc(A.vendedores.join(', '))}" placeholder="Separados por coma"></label>
       <button class="btn solid sec" data-act="guardarAjustes">Guardar ajustes</button></section>
     <section class="sec panel pad"><h2 class="x" style="font-size:18px">Apariencia</h2><div class="btns" style="margin-top:10px"><button class="btn" data-act="themeSet" data-v="light">Modo claro</button><button class="btn" data-act="themeSet" data-v="dark">Modo oscuro</button><button class="btn" data-act="themeSet" data-v="">Según el dispositivo</button></div></section>
     <section class="sec panel pad"><h2 class="x" style="font-size:18px">Textos legales</h2><p style="color:var(--mut);font-size:14px;margin:6px 0 10px">Borradores para revisar con un abogado antes de publicar.</p>
@@ -1120,8 +1118,8 @@ async function exportXlsx() {
     { name: 'Productos', rows: [[{ v: 'Productos vendidos en el periodo', s: 4 }], H(['Producto', 'Prendas', 'Vendido', 'Costo', 'Ganancia', '% ganancia', 'Parte de la ganancia']), ...d.porProducto.map((o) => [o.g, o.n, M(o.ventas), M(o.costo), M(o.util), P(o.ventas ? o.util / o.ventas : 0), P(d.U ? o.util / d.U : 0)])], w: [44, 10, 16, 16, 16, 14, 18],
       charts: d.porProducto.length ? [{ cat: `Productos!$A$3:$A$${Math.min(d.porProducto.length, 15) + 2}`, series: [{ name: 'Productos!$B$2', ref: `Productos!$B$3:$B$${Math.min(d.porProducto.length, 15) + 2}`, color: '0086FF' }], title: 'Unidades vendidas por producto', at: { c1: 8, r1: 1, c2: 18, r2: 24 } }] : [] },
     anualSheet(),
-    { name: 'Ventas', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Tipo', 'Referencia', 'Código', 'Género', 'Talla COL', 'Talla USA', 'Color', 'Costo unitario', 'Impuesto', 'Envío', 'Empaque', 'Costo total', 'Precio con 25 %', 'Precio de venta', 'Ganancia', '% ganancia', 'Pedido proveedor', 'Guía', 'Entrega', 'Vendedor']),
-      ...d.lineas.map(({ v, i, c }) => [fdateS(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(i.envio), M(i.empaque), M(c), M(minPrice(c)), M(i.precio), M(i.precio - c), P(i.precio ? (i.precio - c) / i.precio : 0), i.pedido, i.guia, v.entrega, v.vendedor])], w: [12, 10, 26, 10, 18, 26, 10, 10, 10, 12, 14, 12, 12, 12, 14, 14, 14, 14, 12, 22, 18, 12, 12] },
+    { name: 'Ventas', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Tipo', 'Referencia', 'Código', 'Género', 'Talla COL', 'Talla USA', 'Color', 'Costo unitario', 'Impuesto', 'Envío', 'Empaque', 'Costo total', 'Precio con 25 %', 'Precio de venta', 'Ganancia', '% ganancia', 'Pedido proveedor', 'Guía', 'Entrega']),
+      ...d.lineas.map(({ v, i, c }) => [fdateS(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(i.envio), M(i.empaque), M(c), M(minPrice(c)), M(i.precio), M(i.precio - c), P(i.precio ? (i.precio - c) / i.precio : 0), i.pedido, i.guia, v.entrega])], w: [12, 10, 26, 10, 18, 26, 10, 10, 10, 12, 14, 12, 12, 12, 14, 14, 14, 14, 12, 22, 18, 12, 12] },
     { name: 'Abonos', rows: [H(['Fecha', 'Referencia', 'Código cliente', 'Cliente', 'Valor transacción', 'Otros conceptos', 'Abono', 'Medio', 'Entidad', 'Comprobante', 'Observación']), ...d.pagos.map((p) => [fdateS(p.fecha), p.ref, cli(p.clienteId)?.codigo || '', cli(p.clienteId)?.nombre || '', M(p.total), M(p.descuento), M(abono(p)), p.medio, p.entidad, p.comp, p.obs])], w: [12, 14, 12, 26, 16, 16, 14, 14, 12, 16, 30] },
     { name: 'Gastos', rows: [H(['Fecha', 'Concepto', 'Categoría', 'Valor', 'Medio', 'Observación']), ...d.gastos.map((g) => [fdateS(g.fecha), g.concepto, g.categoria, M(g.monto), g.medio, g.obs])], w: [12, 30, 14, 14, 14, 30] },
     { name: 'Cartera', rows: [H(['Código', 'Cliente', 'Teléfono', 'Unidad', 'Ciudad', 'Comprado', 'Abonado', 'Debe', 'Último pago', 'Días sin pagar', 'Estado']), ...d.cartera.map((x) => [x.c.codigo, x.c.nombre, x.c.telefono, x.c.unidad, x.c.ciudad, M(x.cu.comprado), M(x.cu.pagado), M(x.cu.saldo), x.cu.ultimoPago ? fdateS(x.cu.ultimoPago) : 'Nunca', x.m.dias, x.m.label])], w: [12, 26, 14, 14, 16, 14, 14, 14, 12, 14, 18] },
@@ -1300,7 +1298,7 @@ document.addEventListener('click', async (e) => {
       if (D.editId) {
         const v0 = db.ventas.find((x) => x.id === D.editId); if (!v0) { draft = null; go('ventas'); break; }
         const antes = JSON.stringify(v0), hora = new Date(v0.fecha).toTimeString().slice(0, 5);
-        Object.assign(v0, { clienteId: D.clienteId, fecha: fromDay(D.fecha, hora), vendedor: D.vendedor.trim(), items: D.items.map((i) => ({ ...i })), cuotas: D.cuotas, entrega: D.entrega, fechaEntrega: D.entrega === 'Entregado' ? v0.fechaEntrega || new Date().toISOString() : '', nota: D.nota.trim() });
+        Object.assign(v0, { clienteId: D.clienteId, fecha: fromDay(D.fecha, hora), vendedor: v0.vendedor || '', items: D.items.map((i) => ({ ...i })), cuotas: D.cuotas, entrega: D.entrega, fechaEntrega: D.entrega === 'Entregado' ? v0.fechaEntrega || new Date().toISOString() : '', nota: D.nota.trim() });
         t.disabled = true; t.textContent = 'Guardando…';
         try { await put('ventas', v0); log('Venta editada', `${v0.numero}, ${cli(v0.clienteId)?.nombre || ''}`); save(); const vid = v0.id; draft = null; toast('Venta actualizada'); go('venta-' + vid); }
         catch { Object.assign(v0, JSON.parse(antes)); t.disabled = false; t.textContent = 'Guardar cambios'; }
@@ -1308,7 +1306,7 @@ document.addEventListener('click', async (e) => {
       }
       const vid = uid(), f = fromDay(D.fecha, new Date().toTimeString().slice(0, 5));
       t.disabled = true; t.textContent = 'Guardando…';
-      const venta = { id: vid, numero: nextCode(db.ventas, 'numero', 'V-'), clienteId: D.clienteId, fecha: f, vendedor: D.vendedor.trim(), items: D.items.map((i) => ({ ...i })), cuotas: D.cuotas, entrega: D.entrega, fechaEntrega: D.entrega === 'Entregado' ? f : '', nota: D.nota.trim() };
+      const venta = { id: vid, numero: nextCode(db.ventas, 'numero', 'V-'), clienteId: D.clienteId, fecha: f, vendedor: '', items: D.items.map((i) => ({ ...i })), cuotas: D.cuotas, entrega: D.entrega, fechaEntrega: D.entrega === 'Entregado' ? f : '', nota: D.nota.trim() };
       try {
         db.ventas.push(venta); await put('ventas', venta);
         if (ini) { const pg = { id: uid(), ref: nextCode(db.pagos, 'ref', 'REF-', 6), clienteId: D.clienteId, fecha: f, total: ini, descuento: 0, medio: D.medio, entidad: D.entidad, comp: D.comp.trim(), obs: 'Abono inicial', ventaId: vid, creado: new Date().toISOString() }; db.pagos.push(pg); await put('pagos', pg); }
