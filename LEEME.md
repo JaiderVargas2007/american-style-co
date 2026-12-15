@@ -52,6 +52,11 @@ Abre phpMyAdmin → tu base → pestaña **SQL**, pega el contenido de `sql/actu
 - Límite de pedidos por persona (1 por minuto, 5 por hora) y trampa para robots.
 - Las fotos se revisan y se vuelven a generar en el servidor; en `uploads` no se puede ejecutar código.
 - Nada se borra: ventas, abonos y gastos se anulan con motivo y quedan en el historial.
+- La sesión se cierra sola tras 8 horas sin usar la app.
+- Política de seguridad de contenido (CSP): el navegador solo ejecuta el código propio de la app, así que un texto malicioso escrito en un pedido no puede ejecutarse.
+- Archivos ocultos (`.git`, `.env`, `.gitignore`) bloqueados desde internet.
+- En el dominio real no existe la versión de prueba: si el servidor falla, la página muestra "Estamos en mantenimiento" y no deja entrar.
+- "Inspeccionar" solo muestra el código de la pantalla, nunca datos: todo lo privado se pide al servidor y este exige la sesión del administrador.
 
 ## Copias de seguridad
 

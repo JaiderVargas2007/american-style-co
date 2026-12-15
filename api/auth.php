@@ -46,6 +46,7 @@ if ($accion === 'login') {
     session_regenerate_id(true);
     $_SESSION['uid'] = (int)$u['id'];
     $_SESSION['usuario'] = $u['usuario'];
+    $_SESSION['visto'] = time();
     unset($_SESSION['csrf']);
     out(['ok' => true, 'usuario' => $u['usuario'], 'csrf' => csrf()]);
 }

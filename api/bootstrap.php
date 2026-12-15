@@ -66,8 +66,11 @@ function csrf(): string {
 }
 
 /** Exige sesión de administrador y, en escrituras, el token CSRF. */
+const INACTIVIDAD = 8 * 3600; // cierra la sesión tras 8 horas sin usar la app
 function requireAdmin(): array {
     if (empty($_SESSION['uid'])) fail('Tu sesión terminó. Vuelve a entrar.', 401);
+    if (time() - (int)($_SESSION['visto'] ?? time()) > INACTIVIDAD) { $_SESSION = []; session_destroy(); fail('Tu sesión terminó por inactividad. Vuelve a entrar.', 401); }
+    $_SESSION['visto'] = time();
     if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
         $t = $_SERVER['HTTP_X_CSRF'] ?? '';
         if (!hash_equals($_SESSION['csrf'] ?? '', $t)) fail('Solicitud no válida. Recarga la página.', 403);

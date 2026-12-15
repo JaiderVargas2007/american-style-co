@@ -1570,7 +1570,11 @@ try { cart = JSON.parse(store.get('asc_cart')) || []; } catch { cart = []; }
         if (SESION) await cargarDatos();
       }
     }
-  } catch { /* sin servidor: versión de prueba en el navegador */ }
+  } catch { /* sin servidor */ }
+  /* La versión de prueba (datos en el navegador) solo existe en GitHub Pages, en tu PC o abriendo el archivo.
+     En el dominio real, si el servidor no responde, no se entra a nada. */
+  const PRUEBA = location.protocol === 'file:' || /(^|\.)github\.io$|^localhost$|^127\.|claudeusercontent\.com$|claude\.ai$/.test(location.hostname);
+  if (MODE !== 'server' && !PRUEBA) { db = vacio(); $('#root').innerHTML = '<div class="wrap sec legal"><h1 class="x">Estamos en mantenimiento</h1><p>No pudimos conectar con el servidor. Intenta de nuevo en unos minutos.</p></div>'; return; }
   render(logged() && !PUBLIC.includes(route()));
 })();
 }
