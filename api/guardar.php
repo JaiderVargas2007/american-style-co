@@ -37,11 +37,14 @@ try {
             if ($ced !== '') { $s = $pdo->prepare('SELECT nombre FROM clientes WHERE cedula = ? AND id <> ?'); $s->execute([$ced, $id]); if ($o = $s->fetchColumn()) fail("Esa cédula ya es de $o."); }
             $s = $pdo->prepare('SELECT codigo FROM clientes WHERE LOWER(TRIM(nombre)) = LOWER(?) AND id <> ?'); $s->execute([preg_replace('/\s+/u', ' ', $nombre), $id]);
             if ($o = $s->fetchColumn()) fail("Ya hay un cliente con ese mismo nombre ($o).");
+            // Fecha de registro elegida en el panel (no puede ser futura).
+            $creado = dt_in((string)($reg['creado'] ?? ''));
+            if ($creado && $creado > gmdate('Y-m-d H:i:s', time() + 86400)) $creado = null;
             $f = [$nombre, $tel, substr(preg_replace('/\D/', '', (string)($reg['cedula'] ?? '')), 0, 20), str_f($reg, 'ciudad', 80), str_f($reg, 'unidad', 80), str_f($reg, 'direccion', 150), one_of((string)($reg['origen'] ?? ''), ORIGENES, 'Otro'), str_f($reg, 'ref', 150), str_f($reg, 'obs', 2000)];
             if (existe('clientes', $id)) {
-                $pdo->prepare('UPDATE clientes SET nombre=?, telefono=?, cedula=?, ciudad=?, unidad=?, direccion=?, origen=?, ref=?, obs=? WHERE id=?')->execute([...$f, $id]);
+                $pdo->prepare('UPDATE clientes SET nombre=?, telefono=?, cedula=?, ciudad=?, unidad=?, direccion=?, origen=?, ref=?, obs=?, creado=COALESCE(?, creado) WHERE id=?')->execute([...$f, $creado, $id]);
             } else {
-                $pdo->prepare('INSERT INTO clientes (nombre, telefono, cedula, ciudad, unidad, direccion, origen, ref, obs, id, codigo, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')->execute([...$f, $id, next_code('cliente', 'CLI-', 4)]);
+                $pdo->prepare('INSERT INTO clientes (nombre, telefono, cedula, ciudad, unidad, direccion, origen, ref, obs, id, codigo, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, UTC_TIMESTAMP()))')->execute([...$f, $id, next_code('cliente', 'CLI-', 4), $creado]);
             }
             break;
         }

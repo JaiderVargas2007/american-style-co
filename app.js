@@ -1,6 +1,6 @@
 {
 /* =========================================================
-   American Style Co · versión de prueba
+   American Style Co · panel de ventas, cartera y catálogo
    Datos en el navegador (localStorage). En producción: API PHP + MySQL.
    ========================================================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -76,13 +76,13 @@ const item = (o) => ({ marca: 'Columbia', genero: 'Hombre', tipo: '', ref: '', c
 function seed() {
   const c = (id, n, nombre, tel, ciudad, unidad, origen, ref, d) => ({ id, codigo: 'CLI-' + String(n).padStart(4, '0'), nombre, telefono: tel, cedula: '', ciudad, unidad, origen, ref, obs: '', creado: ago(d) });
   const clientes = [
-    c('c1', 1, 'Carlos Rodríguez', '3100000001', 'Bogotá', 'SIJIN', 'Referido', 'Andrés Martínez', 420),
+    c('c1', 1, 'Carlos Rodríguez', '3100000001', 'Bogotá', 'Constructora Andina', 'Referido', 'Andrés Martínez', 420),
     c('c2', 2, 'Laura Gómez', '3100000002', 'Medellín', '', 'Redes sociales', '', 200),
-    c('c3', 3, 'Andrés Martínez', '3100000003', 'Bogotá', 'DIRAN', 'Contacto directo', '', 500),
-    c('c4', 4, 'Diana Castro', '3100000004', 'Villavicencio', 'SEPRO', 'Referido', 'Laura Gómez', 130),
-    c('c5', 5, 'Julián Pérez', '3100000005', 'San José del Guaviare', 'SEPRO', 'Referido', 'Diana Castro', 150),
+    c('c3', 3, 'Andrés Martínez', '3100000003', 'Bogotá', 'Clínica del Norte', 'Contacto directo', '', 500),
+    c('c4', 4, 'Diana Castro', '3100000004', 'Villavicencio', 'Transportes del Llano', 'Referido', 'Laura Gómez', 130),
+    c('c5', 5, 'Julián Pérez', '3100000005', 'San José del Guaviare', '', 'Referido', 'Diana Castro', 150),
     c('c6', 6, 'Mónica Herrera', '3100000006', 'Bogotá', '', 'Contacto directo', '', 20),
-    c('c7', 7, 'Sergio Caraballo', '3100000007', 'Arauca', 'UNAOP', 'Referido', 'Carlos Rodríguez', 60),
+    c('c7', 7, 'Sergio Caraballo', '3100000007', 'Arauca', 'Ferretería El Puerto', 'Referido', 'Carlos Rodríguez', 60),
   ];
   const p = (id, marca, categoria, tipo, ref, tallas, colores, costo, precio, stock, d) => ({ id, marca, categoria, tipo, ref, tallas, colores, costo, precio, stock, visible: true, foto: '', fotos: [], catalogo: 'stock', descripcion: '', creado: ago(d) });
   const productos = [
@@ -340,7 +340,7 @@ function enPeriodo(iso, per, desde, hasta) {
 }
 function vVentas() {
   const q = ui.vq;
-  const list = [...db.ventas].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((v) => enPeriodo(v.fecha, ui.vper, ui.vdesde, ui.vhasta)).filter((v) => ui.vanio === 'todo' || String(new Date(v.fecha).getFullYear()) === ui.vanio).filter((v) => ui.vmarca === 'Todas' || v.items.some((i) => i.marca === ui.vmarca)).map((v) => { const cu = cuenta(v.clienteId), x = cu.ventas.get(v.id); return { v, x }; })
+  const list = [...db.ventas].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((v) => enPeriodo(v.fecha, ui.vper, ui.vdesde, ui.vhasta)).filter((v) => enMesAnio(v.fecha, ui.vanio)).filter((v) => ui.vmarca === 'Todas' || v.items.some((i) => i.marca === ui.vmarca)).map((v) => { const cu = cuenta(v.clienteId), x = cu.ventas.get(v.id); return { v, x }; })
     .filter(({ v, x }) => ui.vfiltro === 'todas' || (ui.vfiltro === 'anuladas' ? v.anulado : !v.anulado && (ui.vfiltro === 'debe' ? x && x.total > x.pagado : x && x.total <= x.pagado)))
     .filter(({ v }) => !q || has(`${v.numero} ${cli(v.clienteId)?.nombre} ${v.items.map((i) => descItem(i) + ' ' + i.pedido + ' ' + (i.codigo || '') + ' ' + (i.guia || '')).join(' ')}`, q));
   const ent = (v) => (v.entrega === 'Entregado' ? 'Entregado' : 'En camino');
@@ -350,7 +350,7 @@ function vVentas() {
   return shell(`${band(`<h1 class="x">Ventas</h1>${searchBox('vq', ui.vq, 'Cliente, número, producto o pedido')}`)}
   <div class="wrap">${tabs('vper', [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['año', 'Este año'], ['todo', 'Todas las fechas'], ['rango', 'Elegir fechas']], ui.vper)}
     ${ui.vper === 'rango' ? `<div class="two"><label class="field">Desde<input type="date" data-in="vdesde" value="${ui.vdesde}"></label><label class="field">Hasta<input type="date" data-in="vhasta" value="${ui.vhasta}"></label></div>` : ''}
-    ${chipRow('Año', 'vanio', [['todo', 'Todos'], ...ANIOS(db.ventas.map((v) => v.fecha)).map((a) => [a, a])], ui.vanio)}
+    ${mesAnioUI('vanio', ui.vanio, db.ventas.map((v) => v.fecha))}
     ${chipRow('Marca', 'vmarca', [['Todas', 'Todas'], ...MARCAS.map((m) => [m, m === '5.11' ? '5.11 Tactical' : m])], ui.vmarca)}
     <div class="chips" style="margin-top:12px">${[['todas', 'Todas'], ['debe', 'Con saldo'], ['pagadas', 'Pagadas'], ['anuladas', 'Anuladas']].map(([k, l]) => `<button class="${ui.vfiltro === k ? 'on' : ''}" data-act="set" data-k="vfiltro" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="field" style="margin-top:12px">Entrega<div class="chips">${[['todas', 'Todas'], ['En camino', `En camino (${cuentaEnt('En camino')})`], ['Entregado', `Entregado (${cuentaEnt('Entregado')})`]].map(([k, l]) => `<button class="${ui.ventrega === k ? 'on' : ''}" data-act="set" data-k="ventrega" data-v="${k}">${l}</button>`).join('')}</div></div>
@@ -494,7 +494,7 @@ function vCartera() {
   const lv = [['verde', 'Al día', 'Pagó hace menos de 1 mes', '#0A7D50'], ['amarillo', '1 mes', 'Entre 1 y 2 meses sin pagar', '#E0B000'], ['naranja', '2 meses', 'Entre 2 y 3 meses', '#C24A00'], ['rojo', '3 meses o más', 'Morosos', '#B3261E']];
   const total = sum(all);
   rvn = 0;
-  return shell(`${band(`<div class="lbl">Total por cobrar</div><div class="x big" data-count="${total}">$0</div>${searchBox('kq', ui.kq, 'Buscar cliente, unidad o ciudad')}`)}
+  return shell(`${band(`<div class="lbl">Total por cobrar</div><div class="x big" data-count="${total}">$0</div>${searchBox('kq', ui.kq, 'Buscar cliente, empresa o ciudad')}`)}
   <div class="wrap">
     <div class="sema sec">${lv.map(([k, l, d, c]) => `<button style="--c:${c}" class="${F === k ? 'on' : ''}" data-act="set" data-k="kfiltro" data-v="${k}"><b class="x">${S(k).length}</b><span style="font-weight:700">${l}</span><br><span style="font-size:13px;color:var(--mut)">${money(sum(S(k)))}</span></button>`).join('')}</div>
     ${tabs('kfiltro', [['todos', 'Todos con saldo'], ...lv.map(([k, l]) => [k, l]), ['paz', 'Paz y salvo']], F)}
@@ -537,7 +537,7 @@ function vCliente(id) {
     <section class="sec"><h2 class="x" style="margin-bottom:10px">Compras</h2><div class="panel">${[...cu.ventas.values()].reverse().map((x) => `<a class="row" href="#venta-${x.v.id}"><div class="grow"><div class="t"><span class="x">${x.v.numero}</span> ${fdate(x.v.fecha)}</div><div class="s">${esc(x.v.items.map(descItem).join(' + '))}</div></div>${punches(x.abonos.length, x.v.cuotas)}<div style="text-align:right"><div class="x num">${money(x.total)}</div><div class="s ${x.total > x.pagado ? 'money-debt' : 'money-ok'}">${x.total > x.pagado ? 'Debe ' + money(x.total - x.pagado) : 'Pagada'}</div></div></a>`).join('') || '<div class="row">Sin compras.</div>'}</div></section>
     ${anul.length ? `<section class="sec"><h2 class="x" style="font-size:17px">Registros anulados</h2><div class="panel">${anul.map((a) => `<div class="row void"><div class="grow">${esc(a.numero || a.ref)} ${fdate(a.fecha)}. ${esc(a.anulado.motivo)}</div></div>`).join('')}</div></section>` : ''}
     <section class="sec panel pad"><h2 class="x" style="font-size:17px">Datos del cliente</h2>
-      <p style="margin:8px 0 0;line-height:1.7">${[['Teléfono', c.telefono], ['Cédula', c.cedula], ['Ciudad', c.ciudad], ['Unidad o empresa', c.unidad], ['Cómo llegó', c.origen + (c.ref ? `, referido por ${c.ref}` : '')], ['Cliente desde', fdateL(c.creado)], ['Observaciones', c.obs]].filter(([, v]) => v).map(([k, v]) => `<b>${k}:</b> ${esc(v)}`).join('<br>')}</p></section>
+      <p style="margin:8px 0 0;line-height:1.7">${[['Teléfono', c.telefono], ['Cédula', c.cedula], ['Ciudad', c.ciudad], ['Empresa', c.unidad], ['Cómo llegó', c.origen + (c.ref ? `, referido por ${c.ref}` : '')], ['Cliente desde', fdateL(c.creado)], ['Observaciones', c.obs]].filter(([, v]) => v).map(([k, v]) => `<b>${k}:</b> ${esc(v)}`).join('<br>')}</p></section>
   </div>`, 'cartera');
 }
 /** Lo que se le envía al cliente: su código, lo pendiente por pagar y el último abono. */
@@ -562,7 +562,7 @@ function vClientes() {
   const list = db.clientes.filter(porOrigen).filter(porAnio).filter((c) => !q || has(`${c.nombre} ${c.ciudad} ${c.telefono} ${c.unidad} ${c.codigo} ${c.cedula} ${c.direccion || ''}`, q)).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const enAnio = db.clientes.filter(porAnio), enOrigen = db.clientes.filter(porOrigen);
   rvn = 0;
-  return shell(`${band(`<h1 class="x">Clientes</h1><div style="font-size:17px;font-weight:600;margin-top:6px">${db.clientes.length} registrados${ui.canio !== 'Todos' ? `, ${enAnio.length} en ${ui.canio}` : ''}</div>${searchBox('cq', ui.cq, 'Nombre, unidad, ciudad, teléfono, cédula o dirección')}`)}
+  return shell(`${band(`<h1 class="x">Clientes</h1><div style="font-size:17px;font-weight:600;margin-top:6px">${db.clientes.length} registrados${ui.canio !== 'Todos' ? `, ${enAnio.length} en ${ui.canio}` : ''}</div>${searchBox('cq', ui.cq, 'Nombre, empresa, ciudad, teléfono, cédula o dirección')}`)}
   <div class="wrap">${tabs('cfiltro', [['Todos', `Todos (${enAnio.length})`], ...ORIGENES.map((o) => [o, `${o} (${enAnio.filter((c) => c.origen === o).length})`])], ui.cfiltro)}
     <div class="field" style="margin-top:10px">Año de registro<div class="chips">${[['Todos', `Todos (${enOrigen.length})`], ...anios.map((a) => [a, `${a} (${enOrigen.filter((c) => anioDe(c) === a).length})`])].map(([k, l]) => `<button class="${ui.canio === k ? 'on' : ''}" data-act="set" data-k="canio" data-v="${k}">${l}</button>`).join('')}</div></div>
     <button class="btn solid sec" data-act="cliente">Agregar cliente</button>
@@ -735,9 +735,9 @@ function vAjustes() {
       ${f('facebook', 'Facebook', 'https://facebook.com/…')}${f('instagram', 'Instagram', 'https://instagram.com/…')}${f('tiktok', 'TikTok', 'https://tiktok.com/@…')}
       <button class="btn solid sec" data-act="guardarAjustes">Guardar ajustes</button></section>
     <section class="sec panel pad"><h2 class="x" style="font-size:18px">Apariencia</h2><div class="btns" style="margin-top:10px"><button class="btn" data-act="themeSet" data-v="light">Modo claro</button><button class="btn" data-act="themeSet" data-v="dark">Modo oscuro</button><button class="btn" data-act="themeSet" data-v="">Según el dispositivo</button></div></section>
-    <section class="sec panel pad"><h2 class="x" style="font-size:18px">Textos legales</h2><p style="color:var(--mut);font-size:14px;margin:6px 0 10px">Borradores para revisar con un abogado antes de publicar.</p>
+    <section class="sec panel pad"><h2 class="x" style="font-size:18px">Textos legales</h2><p style="color:var(--mut);font-size:14px;margin:6px 0 10px">Se muestran en el catálogo para los clientes.</p>
       <div class="btns"><a class="btn" href="#terminos">Términos y condiciones</a><a class="btn" href="#privacidad">Tratamiento de datos</a><a class="btn" href="#cookies">Cookies</a></div></section>
-    ${MODE === 'server' ? '' : `<section class="sec panel pad"><h2 class="x" style="font-size:18px">Versión de prueba</h2><p style="color:var(--mut);font-size:14px;margin:6px 0 10px">Los datos de esta prueba se guardan solo en este navegador.</p>
+    ${MODE === 'server' ? '' : `<section class="sec panel pad"><h2 class="x" style="font-size:18px">Datos de este dispositivo</h2><p style="color:var(--mut);font-size:14px;margin:6px 0 10px">En esta copia los datos se guardan en este navegador.</p>
       <div class="btns"><button class="btn" data-act="seed">Cargar datos de ejemplo</button><button class="btn danger" data-act="empty">Empezar vacío</button><button class="btn" data-act="logout">Cerrar sesión</button></div></section>`}
   </div>`, 'ajustes');
 }
@@ -777,13 +777,13 @@ function vLegal(kind) {
     terminos: ['Términos y condiciones', `<p>Estos términos aplican al catálogo y a los pedidos de ${N}${A.ciudad ? `, con domicilio en ${esc(A.ciudad)}` : ''}, Colombia. Al hacer un pedido aceptas estas condiciones.</p>
       <h2>Productos y precios</h2><p>Los productos son originales de las marcas que se indican. Los precios están en pesos colombianos e incluyen los impuestos que apliquen. Las fotos son de referencia; colores y tallas se confirman antes de la entrega.</p>
       <h2>Uso del catálogo</h2><p>Puedes ver el catálogo sin registrarte. La información es de referencia y puede cambiar sin aviso. No está permitido copiar el catálogo de forma masiva ni enviar pedidos falsos o automáticos.</p>
-      <h2>Disponibilidad</h2><p>El catálogo muestra productos en existencia. Los que aparecen como agotados no se pueden pedir, pero puedes consultar si llegarán de nuevo. Los productos por encargo se cotizan aparte.</p>
+      <h2>Disponibilidad</h2><p>El catálogo de stock muestra productos en existencia. Los que aparecen como agotados no se pueden pedir, pero puedes consultar si llegarán de nuevo. El catálogo general muestra productos por encargo: al pedirlos te confirmamos disponibilidad y tiempo de entrega antes de cobrar.</p>
       <h2>Cómo funciona un pedido</h2><p>Al confirmar, el pedido queda registrado con un número y se abre WhatsApp para coordinar. El pedido se vuelve compra solo cuando ${N} lo confirma. Si hay diferencias entre el mensaje y el pedido registrado, vale el pedido registrado.</p>
-      <h2>Pagos por abonos</h2><p>Puedes pagar de contado o hasta en 5 abonos, según lo que acuerdes al confirmar la compra. Cada abono recibe un número de referencia y puedes pedir tu estado de cuenta cuando quieras.</p>
+      <h2>Pagos</h2><p>Puedes pagar de contado o por abonos, según lo que acuerdes al confirmar la compra. Cada abono recibe un número de referencia y puedes pedir tu estado de cuenta cuando quieras.</p>
       <h2>Entregas</h2><p>Los tiempos de entrega se informan al confirmar la compra. Los productos que vienen de Estados Unidos dependen de los tiempos de la transportadora.</p>
       <h2>Garantía, retracto y reclamos</h2><p>Aplica la garantía legal del Estatuto del Consumidor (Ley 1480 de 2011). En compras a distancia tienes derecho de retracto dentro de los cinco días hábiles siguientes a la entrega, con el producto sin usar y en su empaque, salvo las excepciones de ley, como prendas de uso personal. Para reclamos escríbenos a ${wa}.</p>`],
     privacidad: ['Política de tratamiento de datos personales', `<p>${N} es responsable del tratamiento de tus datos personales conforme a la Ley 1581 de 2012 y el Decreto 1377 de 2013.</p>
-      <h2>Qué datos recogemos</h2><p>En el catálogo solo pedimos tu nombre, celular y ciudad para atender el pedido. No pedimos cédula ni otros datos que no hagan falta, y no necesitas crear una cuenta. Si después compras, guardamos el historial de tus compras y abonos para llevar tu cuenta.</p>
+      <h2>Qué datos recogemos y por qué</h2><p>En el catálogo solo pedimos tu nombre, celular y ciudad. Los necesitamos para registrar tu pedido, escribirte por WhatsApp y coordinar el pago y la entrega. No necesitas crear una cuenta.</p><p>Si compras, podemos pedirte también dirección de entrega y número de documento para enviar el producto y llevar tu cuenta, y guardamos el historial de tus compras y abonos. No pedimos datos que no hagan falta para atenderte.</p>
       <h2>Para qué los usamos</h2><ul><li>Atender tus pedidos y compras.</li><li>Registrar tus abonos y enviarte tu estado de cuenta.</li><li>Recordarte pagos pendientes.</li><li>Contactarte con novedades del catálogo, si lo aceptas.</li></ul>
       <h2>Tus derechos</h2><p>Puedes conocer, actualizar, rectificar y pedir que se eliminen tus datos, revocar tu autorización y presentar quejas ante la Superintendencia de Industria y Comercio. Los datos de compras y pagos pueden conservarse el tiempo que exige la ley contable.</p>
       <h2>Cómo ejercerlos</h2><p>Escríbenos a ${wa}. Respondemos consultas en máximo diez días hábiles y reclamos en máximo quince días hábiles.</p>
@@ -796,18 +796,17 @@ function vLegal(kind) {
   };
   const [t, body] = docs[kind];
   return `<header class="band"><div class="topbar"><a href="#${logged() ? 'ajustes' : 'tienda'}" style="font-weight:700;text-decoration:none">‹ Volver</a><span style="flex:1"></span>${themeBtn()}</div><h1 class="x">${t}</h1><div style="font-size:15px;margin-top:6px">Última actualización: ${fdateL(new Date().toISOString())}</div></header><div class="perf"></div>
-  <div class="wrap legal sec">${logged() ? '<p class="note warn">Borrador para revisar con un abogado. Completa los datos del negocio en Ajustes.</p>' : ''}${body}</div><div class="foot-links"><a href="#tienda">Ir al catálogo</a></div>`;
+  <div class="wrap legal sec">${body}</div><div class="foot-links"><a href="#tienda">Ir al catálogo</a></div>`;
 }
 
 /* ---------- Login e intro ---------- */
 function vLogin(err = '') {
   return `<div class="login"><div class="l" style="position:relative"><img src="logo/logo-blanco.png" alt="American Style Co"><div style="position:absolute;top:16px;right:16px">${themeBtn()}</div></div>
     <form id="loginForm" class="rv"><h1 class="x" style="font-size:32px;margin:0">Iniciar sesión</h1><p style="color:var(--mut);margin:6px 0 4px">Ventas, abonos, cartera y catálogo.</p>
-      <label class="field">Usuario<input name="u" autocomplete="username" value="${MODE === 'server' ? '' : 'admin'}"></label>
+      <label class="field">Usuario<input name="u" autocomplete="username"></label>
       <label class="field">Contraseña<input name="p" type="password" autocomplete="current-password"></label>
       ${err ? `<p class="err" role="alert">${err}</p>` : ''}
       <button class="btn solid" style="width:100%;margin-top:18px;min-height:54px">Entrar</button>
-      ${MODE === 'server' ? '' : '<p class="note">Versión de prueba. Usuario admin, contraseña asc2026.</p>'}
       <p style="margin-top:16px"><a href="#tienda" style="font-weight:700">Ver el catálogo como cliente</a></p></form></div>`;
 }
 function intro(texto = 'Cargando tu negocio') {
@@ -877,12 +876,13 @@ function mCliente(id) {
   const c = cli(id) || { nombre: '', telefono: '', cedula: '', ciudad: '', unidad: '', direccion: '', origen: 'Referido', ref: '', obs: '' };
   modal(id ? 'Editar cliente' : 'Cliente nuevo', `<form id="fCliente" data-id="${id || ''}"><label class="field">Nombre completo<input name="nombre" value="${esc(c.nombre)}" placeholder="Nombre y apellidos"></label>
     <div class="two"><label class="field">Teléfono<input name="tel" inputmode="numeric" value="${esc(c.telefono)}" placeholder="3100000000"></label><label class="field">Cédula<input name="cedula" inputmode="numeric" value="${esc(c.cedula)}" placeholder="Opcional"></label></div>
-    <div class="two"><label class="field">Ciudad<input name="ciudad" value="${esc(c.ciudad)}" placeholder="Bogotá"></label><label class="field">Unidad o empresa<input name="unidad" value="${esc(c.unidad)}" placeholder="Empresa o lugar de trabajo"></label></div>
+    <div class="two"><label class="field">Ciudad<input name="ciudad" value="${esc(c.ciudad)}" placeholder="Bogotá"></label><label class="field">Empresa o lugar de trabajo<input name="unidad" value="${esc(c.unidad)}" placeholder="Empresa o lugar de trabajo"></label></div>
+    <label class="field">Cliente desde<input type="date" name="creado" value="${isoDay(c.creado || new Date().toISOString())}" max="${isoDay()}"><span class="hint">Por defecto es hoy. Cámbiala si el cliente es de antes.</span></label>
     <label class="field">Dirección<input name="direccion" value="${esc(c.direccion || '')}" placeholder="Calle 10 # 20-30, barrio, apto" autocomplete="street-address"><span class="hint">Para enviarle los pedidos.</span></label>
     <div class="field">¿Cómo llegó?${chipsHtml('origenes', ORIGENES, c.origen)}</div>
     <label class="field">¿Quién lo recomendó?<input name="ref" list="cl" value="${esc(c.ref)}" placeholder="Si llegó referido"><datalist id="cl">${db.clientes.map((x) => `<option value="${esc(x.nombre)}">`).join('')}</datalist></label>
     <label class="field">Observaciones<input name="obs" value="${esc(c.obs)}"></label>
-    ${id ? '' : '<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px"><input type="checkbox" name="auth" style="width:22px;height:22px;flex:none"> El cliente autorizó el tratamiento de sus datos personales según la política del negocio.</label>'}
+    
     <p class="err" role="alert"></p><button class="btn solid" style="width:100%;margin-top:14px">${id ? 'Guardar cambios' : 'Guardar cliente'}</button></form>`);
 }
 function mPago(cid = '', vid = '', pid = '') {
@@ -890,7 +890,7 @@ function mPago(cid = '', vid = '', pid = '') {
   const c0 = cli(cid), hora = P ? new Date(P.fecha).toTimeString().slice(0, 5) : new Date().toTimeString().slice(0, 5);
   modal(P ? `Editar abono ${P.ref}` : 'Registrar abono', `<form id="fPago" data-id="${P ? P.id : ''}"><input type="hidden" name="c" value="${cid}"><div class="field"><span>Cliente</span>
     <div id="pcSel" ${c0 ? '' : 'hidden'}><div class="note" style="margin-top:0;display:flex;align-items:center;gap:10px"><b class="grow" id="pcName">${esc(c0?.nombre || '')}</b><button type="button" class="btn sm" data-act="pcClear">Cambiar</button></div></div>
-    <div id="pcFind" ${c0 ? 'hidden' : ''}><input id="pcq" placeholder="Buscar por nombre, teléfono o unidad" autocomplete="off"><div class="panel" id="pcList" style="margin-top:6px;border:2px solid var(--line)">${cliResults('', 'pcPick')}</div></div></div>
+    <div id="pcFind" ${c0 ? 'hidden' : ''}><input id="pcq" placeholder="Buscar por nombre, teléfono o empresa" autocomplete="off"><div class="panel" id="pcList" style="margin-top:6px;border:2px solid var(--line)">${cliResults('', 'pcPick')}</div></div></div>
     <div id="pagoVentas">${ventasSelect(cid, vid)}</div>
     <div class="two"><label class="field">Fecha del pago<input type="date" name="f" value="${P ? isoDay(P.fecha) : isoDay()}"></label><label class="field">Hora<input type="time" name="h" value="${hora}"></label></div>
     <div class="two"><label class="field">Valor de la transacción<input name="t" class="x" inputmode="numeric" data-fmt="1" value="${P ? fmtIn(P.total) : ''}"></label><label class="field">Otros conceptos<input name="d" class="x" inputmode="numeric" data-fmt="1" placeholder="0" value="${P && P.descuento ? fmtIn(P.descuento) : ''}"><span class="hint">Parte que no abona a la deuda, como envíos o recargas.</span></label></div>
@@ -1057,7 +1057,7 @@ function mCheckout() {
       ${x.p.tallas ? `<select data-ct="${i}" aria-label="Talla" style="margin-top:6px;min-height:40px;border-radius:6px;border:2px solid var(--line);background:var(--card);padding:0 8px">${['<option value="">Elige talla</option>', ...x.p.tallas.split(',').map((t) => t.trim()).map((t) => `<option ${x.talla === t ? 'selected' : ''}>${esc(t)}</option>`)].join('')}</select>` : ''}</div>
       <span class="x num">${money(x.p.precio)}</span><button class="btn sm danger" data-act="rmCart" data-i="${i}">Quitar</button></div>`).join('')}
     <p class="x" style="font-size:20px;text-align:right">Total ${money(items.reduce((s, x) => s + x.p.precio, 0))}</p>
-    <form id="fPedido"><label class="field">Tu nombre<input name="n" autocomplete="name"></label><div class="two"><label class="field">Celular<input name="t" inputmode="numeric" autocomplete="tel"></label><label class="field">Ciudad<input name="c"></label></div>
+    <form id="fPedido"><p style="font-size:14px;color:var(--mut);margin:0 0 4px">Solo pedimos estos datos para registrar tu pedido y escribirte por WhatsApp para coordinar el pago y la entrega.</p><label class="field">Tu nombre<input name="n" autocomplete="name"></label><div class="two"><label class="field">Celular<input name="t" inputmode="numeric" autocomplete="tel"></label><label class="field">Ciudad<input name="c"></label></div>
       <input name="web" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
       <label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px"><input type="checkbox" name="ok" style="width:22px;height:22px;flex:none"> <span>Autorizo el tratamiento de mis datos según la <a href="#privacidad">política de datos</a> y acepto los <a href="#terminos">términos</a>.</span></label>
       <p class="err" role="alert"></p><button class="btn solid" style="width:100%;margin-top:14px">Confirmar pedido por WhatsApp</button>
@@ -1122,8 +1122,8 @@ async function exportXlsx() {
       ...d.lineas.map(({ v, i, c }) => [fdateS(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(i.envio), M(i.empaque), M(c), M(minPrice(c)), M(i.precio), M(i.precio - c), P(i.precio ? (i.precio - c) / i.precio : 0), i.pedido, i.guia, v.entrega])], w: [12, 10, 26, 10, 18, 26, 10, 10, 10, 12, 14, 12, 12, 12, 14, 14, 14, 14, 12, 22, 18, 12, 12] },
     { name: 'Abonos', rows: [H(['Fecha', 'Referencia', 'Código cliente', 'Cliente', 'Valor transacción', 'Otros conceptos', 'Abono', 'Medio', 'Entidad', 'Comprobante', 'Observación']), ...d.pagos.map((p) => [fdateS(p.fecha), p.ref, cli(p.clienteId)?.codigo || '', cli(p.clienteId)?.nombre || '', M(p.total), M(p.descuento), M(abono(p)), p.medio, p.entidad, p.comp, p.obs])], w: [12, 14, 12, 26, 16, 16, 14, 14, 12, 16, 30] },
     { name: 'Gastos', rows: [H(['Fecha', 'Concepto', 'Categoría', 'Valor', 'Medio', 'Observación']), ...d.gastos.map((g) => [fdateS(g.fecha), g.concepto, g.categoria, M(g.monto), g.medio, g.obs])], w: [12, 30, 14, 14, 14, 30] },
-    { name: 'Cartera', rows: [H(['Código', 'Cliente', 'Teléfono', 'Unidad', 'Ciudad', 'Comprado', 'Abonado', 'Debe', 'Último pago', 'Días sin pagar', 'Estado']), ...d.cartera.map((x) => [x.c.codigo, x.c.nombre, x.c.telefono, x.c.unidad, x.c.ciudad, M(x.cu.comprado), M(x.cu.pagado), M(x.cu.saldo), x.cu.ultimoPago ? fdateS(x.cu.ultimoPago) : 'Nunca', x.m.dias, x.m.label])], w: [12, 26, 14, 14, 16, 14, 14, 14, 12, 14, 18] },
-    { name: 'Clientes', rows: [H(['Código', 'Nombre', 'Teléfono', 'Cédula', 'Ciudad', 'Unidad', 'Origen', 'Referido por', 'Cliente desde', 'Observaciones']), ...db.clientes.map((c) => [c.codigo, c.nombre, c.telefono, c.cedula, c.ciudad, c.unidad, c.origen, c.ref, fdateS(c.creado), c.obs])], w: [12, 26, 14, 14, 16, 14, 16, 22, 12, 30] },
+    { name: 'Cartera', rows: [H(['Código', 'Cliente', 'Teléfono', 'Empresa', 'Ciudad', 'Comprado', 'Abonado', 'Debe', 'Último pago', 'Días sin pagar', 'Estado']), ...d.cartera.map((x) => [x.c.codigo, x.c.nombre, x.c.telefono, x.c.unidad, x.c.ciudad, M(x.cu.comprado), M(x.cu.pagado), M(x.cu.saldo), x.cu.ultimoPago ? fdateS(x.cu.ultimoPago) : 'Nunca', x.m.dias, x.m.label])], w: [12, 26, 14, 14, 16, 14, 14, 14, 12, 14, 18] },
+    { name: 'Clientes', rows: [H(['Código', 'Nombre', 'Teléfono', 'Cédula', 'Ciudad', 'Empresa', 'Origen', 'Referido por', 'Cliente desde', 'Observaciones']), ...db.clientes.map((c) => [c.codigo, c.nombre, c.telefono, c.cedula, c.ciudad, c.unidad, c.origen, c.ref, fdateS(c.creado), c.obs])], w: [12, 26, 14, 14, 16, 14, 16, 22, 12, 30] },
   ];
   const z = new JSZip();
   let chartN = 0, drawN = 0;
@@ -1441,12 +1441,11 @@ document.addEventListener('submit', async (e) => {
     if (dupC) return mErr(`Ya hay un cliente con esa cédula: ${dupC.nombre} (${dupC.codigo}).`);
     const nn = norm(nombre.replace(/\s+/g, ' ')), dupN = db.clientes.find((c) => norm(c.nombre.trim().replace(/\s+/g, ' ')) === nn && c.id !== eid);
     if (dupN) return mErr(`Ya existe un cliente con ese mismo nombre (${dupN.codigo}). Revisa si es la misma persona.`);
-    if (!eid && !f.auth.checked) return mErr('Marca que el cliente autorizó el tratamiento de sus datos.');
-    const data = { nombre, telefono: tel, cedula: f.cedula.value.replace(/\D/g, ''), ciudad: f.ciudad.value.trim(), unidad: f.unidad.value.trim(), direccion: f.direccion.value.trim(), origen, ref: f.ref.value.trim(), obs: f.obs.value.trim() };
+    const data = { nombre, telefono: tel, cedula: f.cedula.value.replace(/\D/g, ''), ciudad: f.ciudad.value.trim(), unidad: f.unidad.value.trim(), direccion: f.direccion.value.trim(), creado: fromDay(f.creado.value || isoDay(), '12:00'), origen, ref: f.ref.value.trim(), obs: f.obs.value.trim() };
     busy(true);
     try {
       if (eid) { const c = cli(eid); Object.assign(c, data); await put('clientes', c); log('Cliente editado', nombre); }
-      else { const c = { id: uid(), codigo: nextCode(db.clientes, 'codigo', 'CLI-'), creado: new Date().toISOString(), ...data }; db.clientes.push(c); await put('clientes', c); if (draft) draft.clienteId = c.id; }
+      else { const c = { id: uid(), codigo: nextCode(db.clientes, 'codigo', 'CLI-'), ...data }; db.clientes.push(c); await put('clientes', c); if (draft) draft.clienteId = c.id; }
       closeModal(); render();
     } catch (er) { busy(false); mErr(er.message); }
     return;
