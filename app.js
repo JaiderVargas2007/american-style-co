@@ -216,7 +216,7 @@ const punches = (n, max, total = Math.max(max, n)) => `<span class="punch" aria-
 const ui = { periodo: 'mes', vfiltro: 'todas', ventrega: 'todas', vanio: 'todo', vmarca: 'Todas', ames: 'todo', amedio: 'Todos', aent: 'Todas', pmes: 'todo', pord: 'recientes', vq: '', vper: 'mes', vdesde: isoDay(new Date(Date.now() - 6 * DIA)), vhasta: isoDay(), cq: '', cfiltro: 'Todos', canio: 'Todos', ganio: 'Todos', pq: '', pfiltro: 'Todo', pcat: 'stock', gal: 0, pmarca: 'Todas', ppara: 'Todos', ptipo: 'Todos', kmes: 'todo', cliAnio: 'todo', rinv: 'normal', kfiltro: 'todos', kq: '', mfiltro: 'todo', mq: '', mlim: 60, aq: '', alim: 60,
   r: { per: 'mes', desde: isoDay(new Date(Date.now() - 29 * DIA)), hasta: isoDay(), marca: 'Todas' }, t: { q: '', cat: 'Todo', marca: 'Todas', para: 'Todos', tipo: 'Todos' } };
 let draft = null, cart = [];
-const logged = () => (MODE === 'server' ? SESION : store.get('asc_s') === '1');
+const logged = () => (MODE === 'server' ? SESION : true);
 const toast = (t) => { const el = document.createElement('div'); el.className = 'cookie'; el.style.bottom = '90px'; el.setAttribute('role', 'status'); el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 3200); };
 
 /* ---------- Navegación ---------- */
@@ -235,7 +235,7 @@ function shell(content, active) {
       <a href="#nueva" class="new">Registrar venta</a>
       <a href="#tienda" target="_self">Ver catálogo público</a>
       <button data-act="theme">${isDark() ? 'Modo claro' : 'Modo oscuro'}</button>
-      <button data-act="logout">Cerrar sesión</button></aside>
+      ${MODE === 'server' ? '<button data-act="logout">Cerrar sesión</button>' : ''}</aside>
     <main class="main">${content}</main>
     <nav class="nav" aria-label="Menú">
       <a href="#inicio" class="${active === 'inicio' ? 'on' : ''}">Inicio</a>
@@ -764,7 +764,7 @@ function vAjustes() {
     <section class="sec panel pad"><h2 class="x" style="font-size:18px">Textos legales</h2><p style="color:var(--mut);font-size:14px;margin:6px 0 10px">Se muestran en el catálogo para los clientes.</p>
       <div class="btns"><a class="btn" href="#terminos">Términos y condiciones</a><a class="btn" href="#privacidad">Tratamiento de datos</a><a class="btn" href="#cookies">Cookies</a></div></section>
     ${MODE === 'server' ? '' : `<section class="sec panel pad"><h2 class="x" style="font-size:18px">Datos de este dispositivo</h2><p style="color:var(--mut);font-size:14px;margin:6px 0 10px">En esta copia los datos se guardan en este navegador.</p>
-      <div class="btns"><button class="btn" data-act="seed">Cargar datos de ejemplo</button><button class="btn danger" data-act="empty">Empezar vacío</button><button class="btn" data-act="logout">Cerrar sesión</button></div></section>`}
+      <div class="btns"><button class="btn" data-act="seed">Cargar datos de ejemplo</button><button class="btn danger" data-act="empty">Empezar vacío</button></div></section>`}
   </div>`, 'ajustes');
 }
 
@@ -1322,7 +1322,7 @@ document.addEventListener('click', async (e) => {
     case 'theme': { const nx = isDark() ? 'light' : 'dark'; document.documentElement.dataset.theme = nx; store.set('asc_theme', nx); render(); break; }
     case 'themeSet': if (v) { document.documentElement.dataset.theme = v; store.set('asc_theme', v); } else { delete document.documentElement.dataset.theme; store.del('asc_theme'); } render(); break;
     case 'logout': if (MODE === 'server') { try { await api('auth.php?accion=logout', {}); } catch {} SESION = false; db = vacio(); catLoaded = false; } else store.del('asc_s'); closeModal(); location.hash = ''; render(); break;
-    case 'menu': modal('Menú', `<div class="menu">${NAV.map(([h, l]) => `<a href="#${h}" data-act="close">${l}</a>`).join('')}<a href="#tienda" data-act="close">Ver catálogo público</a><button data-act="logout">Cerrar sesión</button></div>`); break;
+    case 'menu': modal('Menú', `<div class="menu">${NAV.map(([h, l]) => `<a href="#${h}" data-act="close">${l}</a>`).join('')}<a href="#tienda" data-act="close">Ver catálogo público</a>${MODE === 'server' ? '<button data-act="logout">Cerrar sesión</button>' : ''}</div>`); break;
     case 'set': setPath(t.dataset.k, v); if (t.tagName === 'A') break; render(t.dataset.k === 'periodo'); break;
     case 'more': ui[t.dataset.k] += 60; render(); break;
     case 'seed': db = seed(); save(); render(true); break;
