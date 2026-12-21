@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 const ORIGENES = ['Referido', 'Contacto directo', 'Redes sociales', 'Otro'];
 const MARCAS = ['Columbia', '5.11', 'Otra'];
-const CATS = ['Caballeros', 'Damas', 'Calzado', 'Accesorios', 'Gorras'];
+const CATS = ['Ropa', 'Calzado', 'Accesorios', 'Gorras'];
 const ENTREGAS = ['En camino', 'Entregado'];
 const GENEROS = ['Hombre', 'Mujer', 'Unisex'];
 const ESTADOS_PEDIDO = ['Pendiente', 'Aprobado', 'Rechazado'];
@@ -40,7 +40,7 @@ function fotos_in($v): array {
     return $out;
 }
 /** Datos de compra de un producto en stock (orden, código, costos), guardados juntos. */
-const DETALLE = ['pedido' => 60, 'codigo' => 60, 'genero' => 10, 'guia' => 80];
+const DETALLE = ['pedido' => 60, 'codigo' => 60, 'genero' => 10, 'guia' => 80, 'obs' => 500];
 const DETALLE_N = ['costoU', 'impuesto', 'envio', 'empaque'];
 function detalle_out(array $r): array {
     $d = json_decode((string)($r['detalle'] ?? ''), true);
