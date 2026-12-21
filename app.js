@@ -273,8 +273,10 @@ function vInicio() {
   const cnt = (n) => cart_.filter((x) => x.m.nivel === n).length;
   const pend = db.pedidos.filter((p) => p.estado === 'Pendiente').length;
   rvn = 0;
+  const pendL = db.pedidos.filter((p) => p.estado === 'Pendiente').sort((a, b) => b.fecha.localeCompare(a.fecha));
   return shell(`${band(`<div class="lbl">${titulo}</div><div class="x big" data-count="${util}">$0</div>`)}
   <div class="wrap">
+    ${pendL.length ? `<a class="aviso sec" href="#pedidos"><span class="aviso-n x">${pendL.length}</span><span class="grow"><b>${pendL.length === 1 ? 'Tienes un pedido nuevo del catálogo' : `Tienes ${pendL.length} pedidos nuevos del catálogo`}</b><br><span style="font-size:14px">${esc(pendL.slice(0, 3).map((p) => `${p.numero} de ${p.nombre}`).join(', '))}${pendL.length > 3 ? '…' : ''}. ${pendL.length === 1 ? 'Revísalo para aprobarlo o rechazarlo.' : 'Revísalos para aprobarlos o rechazarlos.'}</span></span><span aria-hidden="true" style="font-size:22px">›</span></a>` : ''}
     ${tabs('periodo', [['semana', 'Semana'], ['mes', 'Mes'], ['año', 'Año'], ['todo', 'Todo']], P)}
     <div class="stats" style="margin-top:12px">
       <div><small>Vendido</small><b class="x" data-count="${vendido}">$0</b></div>
@@ -282,7 +284,7 @@ function vInicio() {
       <div><small>Gastos</small><b class="x" data-count="${gastos}">$0</b></div>
       <div><small>Utilidad menos gastos</small><b class="x" data-count="${util - gastos}">$0</b></div>
     </div>
-    ${pend ? `<a class="note" href="#pedidos" style="display:block;font-weight:700;text-decoration:none;color:var(--ink)">Tienes ${pend} ${pend === 1 ? 'pedido nuevo' : 'pedidos nuevos'} del catálogo por revisar</a>` : ''}
+    
     <div class="cols">
       <div>
         <div class="sec" style="display:flex;flex-direction:column;gap:10px">
@@ -756,6 +758,8 @@ function vAjustes() {
       <h3 style="margin:20px 0 0;font-size:16px">Redes sociales</h3><p style="color:var(--mut);font-size:14px;margin:4px 0 0">Copia el enlace completo de cada perfil. Aparecen como iconos en el catálogo.</p>
       ${f('facebook', 'Facebook', 'https://facebook.com/…')}${f('instagram', 'Instagram', 'https://instagram.com/…')}${f('tiktok', 'TikTok', 'https://tiktok.com/@…')}
       <button class="btn solid sec" data-act="guardarAjustes">Guardar ajustes</button></section>
+    <section class="sec panel pad"><h2 class="x" style="font-size:18px">Copia de seguridad</h2><p style="color:var(--mut);font-size:14px;margin:6px 0 10px">Descarga en un Excel todos los datos: clientes, ventas, productos vendidos, abonos, gastos, catálogo, pedidos e historial, incluidos los anulados. Guárdalo en el PC o en Drive.${store.get('asc_backup') ? ` Última copia en este equipo: ${fdateL(store.get('asc_backup'))}.` : ''}</p>
+      <button class="btn solid" data-act="backup">Descargar copia de seguridad</button></section>
     <section class="sec panel pad"><h2 class="x" style="font-size:18px">Apariencia</h2><div class="btns" style="margin-top:10px"><button class="btn" data-act="themeSet" data-v="light">Modo claro</button><button class="btn" data-act="themeSet" data-v="dark">Modo oscuro</button><button class="btn" data-act="themeSet" data-v="">Según el dispositivo</button></div></section>
     <section class="sec panel pad"><h2 class="x" style="font-size:18px">Textos legales</h2><p style="color:var(--mut);font-size:14px;margin:6px 0 10px">Se muestran en el catálogo para los clientes.</p>
       <div class="btns"><a class="btn" href="#terminos">Términos y condiciones</a><a class="btn" href="#privacidad">Tratamiento de datos</a><a class="btn" href="#cookies">Cookies</a></div></section>
@@ -1153,6 +1157,11 @@ async function exportXlsx() {
     { name: 'Cartera', rows: [H(['Código', 'Cliente', 'Teléfono', 'Empresa', 'Ciudad', 'Comprado', 'Abonado', 'Debe', 'Último pago', 'Días sin pagar', 'Estado']), ...d.cartera.map((x) => [x.c.codigo, x.c.nombre, x.c.telefono, x.c.unidad, x.c.ciudad, M(x.cu.comprado), M(x.cu.pagado), M(x.cu.saldo), x.cu.ultimoPago ? fdateS(x.cu.ultimoPago) : 'Nunca', x.m.dias, x.m.label])], w: [12, 26, 14, 14, 16, 14, 14, 14, 12, 14, 18] },
     { name: 'Clientes', rows: [H(['Código', 'Nombre', 'Teléfono', 'Cédula', 'Ciudad', 'Empresa', 'Origen', 'Referido por', 'Cliente desde', 'Observaciones']), ...db.clientes.map((c) => [c.codigo, c.nombre, c.telefono, c.cedula, c.ciudad, c.unidad, c.origen, c.ref, fdateS(c.creado), c.obs])], w: [12, 26, 14, 14, 16, 14, 16, 22, 12, 30] },
   ];
+  const blob = await armarXlsx(sheets);
+  return saveFile(`Reporte ASC ${isoDay(d.a)} a ${isoDay(d.b)}.xlsx`, blob);
+}
+/** Arma un .xlsx (hojas, estilos y gráficas nativas) a partir de la lista de hojas. */
+async function armarXlsx(sheets) {
   const z = new JSZip();
   let chartN = 0, drawN = 0;
   const ct = [], wbRels = [];
@@ -1175,8 +1184,31 @@ async function exportXlsx() {
   z.file('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${xe(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`);
   z.file('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wbRels.join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
   z.file('xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF062A4F"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0086FF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
-  const blob = await z.generateAsync({ type: 'blob' });
-  return saveFile(`Reporte ASC ${isoDay(d.a)} a ${isoDay(d.b)}.xlsx`, blob);
+  return z.generateAsync({ type: 'blob' });
+}
+
+
+/** Copia de seguridad: todos los datos, incluidos anulados e historial, en un solo Excel. */
+async function exportBackup() {
+  await loadLib(LIBS.zip, () => window.JSZip);
+  const H = (a) => a.map((v) => ({ v, s: 1 })), M = (v) => ({ v: Math.round(+v || 0), s: 2 }), F = (x) => (x ? fdateS(x) : '');
+  const an = (x) => (x.anulado ? `Anulado: ${x.anulado.motivo}` : '');
+  const ahora = new Date();
+  const sheets = [
+    { name: 'Info', rows: [[{ v: `Copia de seguridad de ${db.ajustes.nombre}`, s: 4 }], [], H(['Dato', 'Valor']), ['Fecha de la copia', `${fdateL(ahora.toISOString())} ${ahora.toTimeString().slice(0, 5)}`], ['Clientes', db.clientes.length], ['Ventas', db.ventas.length], ['Abonos', db.pagos.length], ['Gastos', db.gastos.length], ['Productos', db.productos.length], ['Pedidos del catálogo', db.pedidos.length]], w: [26, 40] },
+    { name: 'Clientes', rows: [H(['Código', 'Nombre', 'Teléfono', 'Cédula', 'Ciudad', 'Dirección', 'Empresa', 'Origen', 'Referido por', 'Cliente desde', 'Observaciones']), ...db.clientes.map((c) => [c.codigo, c.nombre, c.telefono, c.cedula, c.ciudad, c.direccion || '', c.unidad, c.origen, c.ref, F(c.creado), c.obs])], w: [10, 26, 13, 13, 14, 26, 18, 14, 18, 12, 30] },
+    { name: 'Ventas', rows: [H(['Fecha', 'Venta', 'Código cliente', 'Cliente', 'Productos', 'Total', 'Costo', 'Ganancia', 'Abonos acordados', 'Entrega', 'Nota', 'Estado']), ...db.ventas.map((v) => [F(v.fecha), v.numero, cli(v.clienteId)?.codigo || '', cli(v.clienteId)?.nombre || '', v.items.length, M(tot(v)), M(cost(v)), M(tot(v) - cost(v)), v.cuotas, v.entrega, v.nota, an(v)])], w: [11, 9, 12, 24, 10, 13, 13, 13, 10, 11, 26, 26] },
+    { name: 'Productos vendidos', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Orden de compra', 'Tipo', 'Referencia', 'Código', 'Para', 'Talla COL', 'Talla USA', 'Color', 'Precio compra', 'Impuesto', 'Envío', 'Guía', 'Empaque', 'Costo total', 'Precio venta']), ...db.ventas.flatMap((v) => v.items.map((i) => [F(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.pedido, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(i.envio), i.guia, M(i.empaque), M(costoItem(i)), M(i.precio)]))], w: [11, 9, 22, 10, 18, 14, 20, 12, 8, 8, 8, 10, 12, 11, 11, 16, 10, 12, 12] },
+    { name: 'Abonos', rows: [H(['Fecha', 'Referencia', 'Código cliente', 'Cliente', 'Venta', 'Valor transacción', 'Otros conceptos', 'Abono', 'Medio', 'Entidad', 'Comprobante', 'Observación', 'Estado']), ...db.pagos.map((p) => [F(p.fecha), p.ref, cli(p.clienteId)?.codigo || '', cli(p.clienteId)?.nombre || '', db.ventas.find((v) => v.id === p.ventaId)?.numero || '', M(p.total), M(p.descuento), M(abono(p)), p.medio, p.entidad, p.comp, p.obs, an(p)])], w: [11, 12, 12, 24, 9, 14, 12, 13, 12, 12, 16, 24, 24] },
+    { name: 'Gastos', rows: [H(['Fecha', 'Concepto', 'Categoría', 'Valor', 'Medio', 'Observación', 'Estado']), ...db.gastos.map((g) => [F(g.fecha), g.concepto, g.categoria, M(g.monto), g.medio, g.obs, an(g)])], w: [11, 28, 14, 13, 16, 26, 24] },
+    { name: 'Productos', rows: [H(['Catálogo', 'Ingreso', 'Marca', 'Categoría', 'Para', 'Tipo', 'Referencia', 'Código', 'Orden de compra', 'Tallas', 'Colores', 'Unidades', 'Costo', 'Impuesto', 'Envío', 'Precio venta', 'Publicado', 'Observaciones']), ...db.productos.map((p) => [catDe(p) === 'general' ? 'General' : 'Stock', F(p.creado), p.marca, p.categoria, paraDe(p), p.tipo, p.ref, p.codigo || '', p.pedido || '', p.tallas, p.colores, catDe(p) === 'stock' ? p.stock : '', M(p.costo), M(p.impuesto), M(p.envio), M(p.precio), p.visible ? 'Sí' : 'No', p.obs || ''])], w: [9, 11, 10, 12, 8, 14, 20, 12, 16, 14, 14, 9, 12, 11, 11, 12, 9, 28] },
+    { name: 'Pedidos catálogo', rows: [H(['Fecha', 'Pedido', 'Nombre', 'Celular', 'Ciudad', 'Productos', 'Total', 'Estado']), ...db.pedidos.map((x) => [F(x.fecha), x.numero, x.nombre, x.telefono, x.ciudad, x.items.map((i) => `${i.tipo} ${i.ref}${i.talla ? ' talla ' + i.talla : ''}`).join(' + '), M(x.items.reduce((a, i) => a + (+i.precio || 0), 0)), x.estado])], w: [11, 9, 22, 13, 14, 44, 13, 11] },
+    { name: 'Historial', rows: [H(['Fecha', 'Acción', 'Detalle', 'Usuario']), ...db.historial.map((h) => [F(h.fecha), h.accion, h.detalle, h.usuario || ''])], w: [11, 22, 60, 12] },
+  ];
+  const blob = await armarXlsx(sheets);
+  const ok = await saveFile(`Copia de seguridad ${db.ajustes.nombre} ${isoDay()}.xlsx`, blob);
+  if (ok !== false) { try { store.set('asc_backup', new Date().toISOString()); } catch {} log('Copia de seguridad', 'Descargada en Excel'); }
+  return ok;
 }
 
 /* ---------- Exportar: PDF ---------- */
@@ -1385,6 +1417,7 @@ document.addEventListener('click', async (e) => {
     case 'cookieOk': store.set('asc_cookie', '1'); render(); break;
     case 'xlsx': case 'pdf': { t.disabled = true; const old = t.textContent; t.textContent = 'Preparando…'; try { await (a === 'xlsx' ? exportXlsx() : exportPdf()); } catch { toast('No se pudo preparar el archivo. Revisa la conexión e intenta de nuevo.'); } t.disabled = false; t.textContent = old; break; }
     case 'png': case 'pdfCliente': { t.disabled = true; try { await (a === 'png' ? exportPng(id) : exportPdfCliente(id)); } catch { toast('No se pudo preparar el archivo.'); } t.disabled = false; break; }
+    case 'backup': t.disabled = true; t.textContent = 'Preparando…'; try { await exportBackup(); toast('Copia de seguridad descargada'); } catch { toast('No se pudo preparar la copia.'); } render(); break;
     case 'verPng': t.disabled = true; try { await verPng(id); } catch { toast('No se pudo preparar la imagen.'); } t.disabled = false; break;
     case 'sharePng': if (pngShare) { try { await navigator.share({ files: [pngShare], title: 'Estado de cuenta' }); } catch {} } break;
     case 'copyCliente': try { await navigator.clipboard.writeText(resumenCliente(id)); toast('Resumen copiado. Pégalo en WhatsApp.'); } catch { modal('Resumen', `<pre style="white-space:pre-wrap;font:14px/1.5 Archivo,sans-serif;background:var(--bg);padding:12px;border-radius:6px">${esc(resumenCliente(id))}</pre>`); } break;

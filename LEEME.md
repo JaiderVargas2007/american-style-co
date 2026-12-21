@@ -2,7 +2,7 @@
 
 HTML + CSS + JavaScript (sin compilar nada) con PHP 8 y MySQL/MariaDB. Funciona igual en XAMPP (tu PC) y en Hostinger.
 
-Si abres `index.html` sin PHP, entra en **modo de prueba**: guarda todo solo en ese navegador (usuario `admin`, clave `asc2026`). Con PHP y la base de datos configurada, entra en **modo servidor** y pide el usuario que crees en el instalador.
+En GitHub Pages o abriendo `index.html` en tu PC sin PHP entra en **modo de prueba**: guarda todo solo en ese navegador (usuario `admin`, clave `asc2026`). En un dominio real ese modo no existe. Con PHP y la base de datos configurada, entra en **modo servidor** y pide el usuario que crees en el instalador.
 
 ## Probar en tu PC con XAMPP
 
@@ -31,8 +31,16 @@ Abre phpMyAdmin → tu base → pestaña **SQL**, pega el contenido de `sql/actu
 3. **Administrador de archivos** → `public_html`: sube todo el contenido de la carpeta (no la carpeta en sí, salvo que quieras la app en `tudominio.com/asc`).
 4. Crea `api/config.php` con los datos del paso 1 (`db_host` normalmente es `localhost`).
 5. Abre `https://tudominio.com/api/instalar.php`, crea el administrador y **borra `api/instalar.php`** del servidor.
-6. Activa el SSL gratis en hPanel y quita el `#` de las dos líneas de HTTPS en el `.htaccess` de la raíz.
-7. Comparte `https://tudominio.com/#tienda` como enlace del catálogo.
+6. Activa el SSL gratis en hPanel y quita el `#` de las tres líneas de HTTPS al inicio del `.htaccess` de la raíz.
+7. Comparte los catálogos desde el panel (Catálogo → Compartir este catálogo):
+   - Stock: `https://tudominio.com/#tienda`
+   - General: `https://tudominio.com/#tienda-general`
+8. Si al subir fotos sale un error, revisa en el Administrador de archivos que la carpeta `uploads/productos` tenga permisos 755.
+
+## Copias de seguridad
+
+- En el panel: **Ajustes → Descargar copia de seguridad**. Baja un Excel con todo (clientes, ventas, productos vendidos, abonos, gastos, catálogo, pedidos e historial, incluidos los anulados). Recomendado: una vez por semana, guardado en el PC o en Drive.
+- En hPanel → **Archivos → Copias de seguridad** también se puede descargar la base completa.
 
 ## Qué hay en cada carpeta
 
@@ -57,7 +65,3 @@ Abre phpMyAdmin → tu base → pestaña **SQL**, pega el contenido de `sql/actu
 - Archivos ocultos (`.git`, `.env`, `.gitignore`) bloqueados desde internet.
 - En el dominio real no existe la versión de prueba: si el servidor falla, la página muestra "Estamos en mantenimiento" y no deja entrar.
 - "Inspeccionar" solo muestra el código de la pantalla, nunca datos: todo lo privado se pide al servidor y este exige la sesión del administrador.
-
-## Copias de seguridad
-
-En hPanel → **Archivos → Copias de seguridad** se pueden descargar copias de la base. Recomendado: una vez por semana descargar también el Excel desde **Reportes**.
