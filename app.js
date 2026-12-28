@@ -200,7 +200,7 @@ const abono = (p) => Math.max(0, (p.total || 0) - (p.descuento || 0));
 const vivas = (arr) => arr.filter((x) => !x.anulado);
 const cli = (id) => db.clientes.find((c) => c.id === id);
 const nextCode = (arr, f, pre, len = 4) => pre + String(arr.reduce((m, x) => Math.max(m, parseInt(String(x[f]).replace(/\D/g, ''), 10) || 0), 0) + 1).padStart(len, '0');
-const descItem = (i) => [i.tipo, i.ref].filter(Boolean).join(' ') + (i.codigo ? ` (cód. ${i.codigo})` : '') + (i.talla ? `, talla ${i.talla}${i.tallaUS && i.tallaUS !== i.talla ? ` (USA ${i.tallaUS})` : ''}` : i.tallaUS ? `, talla USA ${i.tallaUS}` : '') + (i.color ? `, ${i.color.toLowerCase()}` : '');
+const descItem = (i) => [i.tipo, i.ref].filter(Boolean).join(' ') + (i.codigo ? ` (cód. ${i.codigo})` : '') + (i.talla ? `, talla ${i.talla}${i.tallaUS && i.tallaUS !== i.talla ? ` (USA ${i.tallaUS})` : ''}` : i.tallaUS ? `, talla US ${i.tallaUS}` : '') + (i.color ? `, ${i.color.toLowerCase()}` : '');
 
 /** Reparte los abonos de un cliente entre sus ventas: primero a la venta indicada, si no a la más antigua con saldo. */
 function cuenta(cid) {
@@ -433,7 +433,7 @@ function vNueva() {
         <div class="two">${f(i, 'tipo', 'Tipo de producto', { list: 'tipos', ph: 'Zapatillas, gorra…', hint: 'Qué es: zapatillas, buso, morral…' })}${f(i, 'ref', 'Modelo o referencia', { ph: 'Terrastride ARO', hint: 'El nombre del modelo como sale en la tienda del proveedor.' })}</div>
         ${f(i, 'codigo', 'Código de producto', { ph: 'BM0712-010', hint: 'El código o SKU que trae la etiqueta o la página del proveedor.' })}
         <div class="field" style="margin-top:10px">Para<div class="chips">${GENEROS.map((g) => `<button class="${it.genero === g ? 'on' : ''}" data-act="itGen" data-i="${i}" data-v="${g}">${g}</button>`).join('')}</div></div>
-        <div class="two">${f(i, 'talla', 'Talla Colombia', { ph: '39, M, única' })}${f(i, 'tallaUS', 'Talla Estados Unidos', { ph: '8, M' })}</div>
+        <div class="two">${f(i, 'talla', 'Talla Colombia', { ph: '39, M, única' })}${f(i, 'tallaUS', 'Talla US', { ph: '8, M' })}</div>
         <p class="hint" style="margin:6px 0 0;font-size:13px;color:var(--mut)">En calzado escribe una de las dos y la otra se llena sola${it.genero === 'Unisex' ? ' (unisex usa la tabla de hombre)' : ''}. <button class="btn sm" style="min-height:32px" data-act="tallas" data-v="${it.genero === 'Mujer' ? 'Mujer' : 'Hombre'}">Ver tabla de tallas</button></p>
         ${f(i, 'color', 'Color', { list: 'colores', ph: 'Negro', hint: 'Elige de la lista o escribe otro.' })}
         <h3 style="margin:16px 0 0;font-size:15px">Costos</h3>
@@ -1034,7 +1034,7 @@ function mProducto(id) {
     <div class="two"><label class="field">Tipo de producto<input name="tipo" list="tipos2" value="${esc(p.tipo)}" placeholder="Morral"><datalist id="tipos2">${TIPOS.map((t) => `<option value="${t}">`).join('')}</datalist></label><label class="field">Modelo o referencia<input name="ref" value="${esc(p.ref)}" placeholder="RUSH 24 2.0"></label></div>
     <div class="soloStock" ${K === 'En stock' ? '' : 'hidden'}><label class="field">Código de producto<input name="codigo" value="${esc(p.codigo || '')}" placeholder="BM0712-010"></label></div>
     <div class="field">Para${chipsHtml('pgen', GENEROS, paraDe(p) || 'Hombre')}</div>
-    <div class="two"><label class="field">Tallas Colombia<input name="tallas" value="${esc(p.tallas)}" placeholder="39, 40 o S, M, L"><span class="hint">Separa con coma y espacio.</span></label><label class="field">Tallas Estados Unidos<input name="tallasUS" value="${esc(p.tallasUS || '')}" placeholder="8, 8.5"><span class="hint">En calzado se llena sola con la otra.</span></label></div>
+    <div class="two"><label class="field">Tallas Colombia<input name="tallas" value="${esc(p.tallas)}" placeholder="39, 40 o S, M, L"><span class="hint">Separa con coma y espacio.</span></label><label class="field">Tallas US<input name="tallasUS" value="${esc(p.tallasUS || '')}" placeholder="8, 8.5"><span class="hint">En calzado se llena sola con la otra.</span></label></div>
     <div class="two"><label class="field" style="grid-column:1/-1">Color<input name="colores" list="colores2" value="${esc(p.colores)}" placeholder="Negro"><datalist id="colores2">${COLORES.map((t) => `<option value="${t}">`).join('')}</datalist></label></div>
     <div class="soloStock" ${K === 'En stock' ? '' : 'hidden'}><h3 style="margin:16px 0 0;font-size:15px">Costos</h3>
       <div class="two"><label class="field">Precio de compra<input name="costoU" class="x" inputmode="numeric" data-fmt="1" value="${fmtIn(p.costoU)}"></label><label class="field">Impuesto<input name="impuesto" class="x" inputmode="numeric" data-fmt="1" value="${fmtIn(p.impuesto)}"></label></div>
@@ -1075,7 +1075,7 @@ function margen() {
   el.innerHTML = `${enStock ? `Costo total: <b>${money(c)}</b>. ` : ''}Con 25 % de margen: <b>${money(minPrice(c))}</b>. <button type="button" class="btn sm" data-act="useMin">Usar este precio</button>${pr ? `<br>Con tu precio ganas ${money(pr - c)} (${pct((pr - c) / pr)}).` : ''}`;
 }
 function mTallas(g = 'Hombre') {
-  const tabla = (gg) => `<div><h3 style="margin:14px 0 6px;font-size:16px">${gg}</h3><table><thead><tr><th>Colombia</th><th class="r">Estados Unidos</th></tr></thead><tbody>${TALLAS[gg].map(([u, c]) => `<tr><td class="num">${String(c).replace('.', ',')}</td><td class="r num">${String(u).replace('.', ',')}</td></tr>`).join('')}</tbody></table></div>`;
+  const tabla = (gg) => `<div><h3 style="margin:14px 0 6px;font-size:16px">${gg}</h3><table><thead><tr><th>Colombia</th><th class="r">US</th></tr></thead><tbody>${TALLAS[gg].map(([u, c]) => `<tr><td class="num">${String(c).replace('.', ',')}</td><td class="r num">${String(u).replace('.', ',')}</td></tr>`).join('')}</tbody></table></div>`;
   modal('Tabla de tallas de calzado', `<p style="margin-top:0;color:var(--mut);font-size:14px">Sale de cómo han registrado las tallas en sus ventas. Ropa (S, M, L) se mantiene igual en ambos países.</p>
     <div class="two" style="align-items:start">${tabla(g)}${tabla(g === 'Hombre' ? 'Mujer' : 'Hombre')}</div>`);
 }
@@ -1115,7 +1115,7 @@ function mVerProd(id) {
     <div class="x" style="font-size:28px;margin-top:4px">${money(p.precio)}</div>
     ${p.descripcion ? `<p style="line-height:1.55;margin:10px 0 0">${esc(p.descripcion)}</p>` : ''}
     ${p.colores ? `<p style="margin:10px 0 0"><b>Colores:</b> ${esc(p.colores)}</p>` : ''}
-    ${p.tallasUS ? `<p style="margin:6px 0 0"><b>Tallas Estados Unidos:</b> ${esc(p.tallasUS)}</p>` : ''}
+    ${p.tallasUS ? `<p style="margin:6px 0 0"><b>Tallas US:</b> ${esc(p.tallasUS)}</p>` : ''}
     ${tallas.length ? `<div class="field">Talla<div class="chips" id="tallasPick">${tallas.map((x) => `<button type="button" data-act="pickTalla" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div><span class="hint">Si no estás seguro, elígela después en tu pedido.</span></div>` : ''}
     ${disponible(p) ? `<button class="btn solid" id="addFromDetail" style="width:100%;margin-top:16px" data-act="addCart" data-id="${p.id}" data-talla="">Agregar al pedido</button>` : '<p class="note">Este producto está agotado. Escríbenos y te contamos si llega pronto.</p>'}
     <p style="font-size:13px;color:var(--mut)">${catDe(p) === 'general' ? 'Por encargo: te confirmamos el tiempo de entrega por WhatsApp.' : 'Te confirmamos la entrega por WhatsApp.'}</p>`);
@@ -1208,7 +1208,7 @@ async function exportXlsx() {
     { name: 'Productos', rows: [[{ v: 'Productos vendidos en el periodo', s: 4 }], H(['Producto', 'Prendas', 'Vendido', 'Costo', 'Ganancia', '% ganancia', 'Parte de la ganancia']), ...d.porProducto.map((o) => [o.g, o.n, M(o.ventas), M(o.costo), M(o.util), P(o.ventas ? o.util / o.ventas : 0), P(d.U ? o.util / d.U : 0)])], w: [44, 10, 16, 16, 16, 14, 18],
       charts: d.porProducto.length ? [{ cat: `Productos!$A$3:$A$${Math.min(d.porProducto.length, 15) + 2}`, series: [{ name: 'Productos!$B$2', ref: `Productos!$B$3:$B$${Math.min(d.porProducto.length, 15) + 2}`, color: '0086FF' }], title: 'Unidades vendidas por producto', at: { c1: 8, r1: 1, c2: 18, r2: 24 } }] : [] },
     anualSheet(),
-    { name: 'Ventas', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Tipo', 'Referencia', 'Código', 'Género', 'Talla COL', 'Talla USA', 'Color', 'Costo unitario', 'Impuesto', 'IVA', 'Envío', 'Empaque', 'Costo total', 'Precio con 25 %', 'Precio de venta', 'Ganancia', '% ganancia', 'Pedido proveedor', 'Guía', 'Transportadora', 'Entrega']),
+    { name: 'Ventas', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Tipo', 'Referencia', 'Código', 'Género', 'Talla COL', 'Talla US', 'Color', 'Costo unitario', 'Impuesto', 'IVA', 'Envío', 'Empaque', 'Costo total', 'Precio con 25 %', 'Precio de venta', 'Ganancia', '% ganancia', 'Pedido proveedor', 'Guía', 'Transportadora', 'Entrega']),
       ...d.lineas.map(({ v, i, c }) => [fdateS(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(+i.iva || 0), M(i.envio), M(i.empaque), M(c), M(minPrice(c)), M(i.precio), M(i.precio - c), P(i.precio ? (i.precio - c) / i.precio : 0), i.pedido, i.guia, transpDe(i), v.entrega])], w: [12, 10, 26, 10, 18, 26, 10, 10, 10, 12, 14, 12, 12, 12, 14, 14, 14, 14, 12, 22, 18, 12, 12] },
     { name: 'Abonos', rows: [H(['Fecha', 'Referencia', 'Código cliente', 'Cliente', 'Valor transacción', 'Otros conceptos', 'Abono', 'Medio', 'Entidad', 'Comprobante', 'Observación']), ...d.pagos.map((p) => [fdateS(p.fecha), p.ref, cli(p.clienteId)?.codigo || '', cli(p.clienteId)?.nombre || '', M(p.total), M(p.descuento), M(abono(p)), p.medio, p.entidad, p.comp, p.obs])], w: [12, 14, 12, 26, 16, 16, 14, 14, 12, 16, 30] },
     { name: 'Gastos', rows: [H(['Fecha', 'Concepto', 'Categoría', 'Valor', 'Medio', 'Observación']), ...d.gastos.map((g) => [fdateS(g.fecha), g.concepto, g.categoria, M(g.monto), g.medio, g.obs])], w: [12, 30, 14, 14, 14, 30] },
@@ -1269,7 +1269,7 @@ async function exportBackup() {
     { name: 'Info', rows: [[{ v: `Copia de seguridad de ${db.ajustes.nombre}`, s: 4 }], [], H(['Dato', 'Valor']), ['Fecha de la copia', `${fdateL(ahora.toISOString())} ${ahora.toTimeString().slice(0, 5)}`], ['Clientes', db.clientes.length], ['Ventas', db.ventas.length], ['Abonos', db.pagos.length], ['Gastos', db.gastos.length], ['Productos', db.productos.length], ['Pedidos del catálogo', db.pedidos.length]], w: [26, 40] },
     { name: 'Clientes', rows: [H(['Código', 'Nombre', 'Teléfono', 'Cédula', 'Ciudad', 'Dirección', 'Empresa', 'Origen', 'Referido por', 'Cliente desde', 'Observaciones']), ...db.clientes.map((c) => [c.codigo, c.nombre, c.telefono, c.cedula, c.ciudad, c.direccion || '', c.unidad, c.origen, c.ref, F(c.creado), c.obs])], w: [10, 26, 13, 13, 14, 26, 18, 14, 18, 12, 30] },
     { name: 'Ventas', rows: [H(['Fecha', 'Venta', 'Código cliente', 'Cliente', 'Productos', 'Total', 'Costo', 'Ganancia', 'Abonos acordados', 'Entrega', 'Nota', 'Estado']), ...db.ventas.map((v) => [F(v.fecha), v.numero, cli(v.clienteId)?.codigo || '', cli(v.clienteId)?.nombre || '', v.items.length, M(tot(v)), M(cost(v)), M(tot(v) - cost(v)), v.cuotas, v.entrega, v.nota, an(v)])], w: [11, 9, 12, 24, 10, 13, 13, 13, 10, 11, 26, 26] },
-    { name: 'Productos vendidos', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Orden de compra', 'Tipo', 'Referencia', 'Código', 'Para', 'Talla COL', 'Talla USA', 'Color', 'Precio compra', 'Impuesto', 'IVA', 'Envío', 'Guía', 'Transportadora', 'Empaque', 'Costo total', 'Precio venta']), ...db.ventas.flatMap((v) => v.items.map((i) => [F(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.pedido, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(+i.iva || 0), M(i.envio), i.guia, transpDe(i), M(i.empaque), M(costoItem(i)), M(i.precio)]))], w: [11, 9, 22, 10, 18, 14, 20, 12, 8, 8, 8, 10, 12, 11, 11, 16, 10, 12, 12] },
+    { name: 'Productos vendidos', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Orden de compra', 'Tipo', 'Referencia', 'Código', 'Para', 'Talla COL', 'Talla US', 'Color', 'Precio compra', 'Impuesto', 'IVA', 'Envío', 'Guía', 'Transportadora', 'Empaque', 'Costo total', 'Precio venta']), ...db.ventas.flatMap((v) => v.items.map((i) => [F(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.pedido, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(+i.iva || 0), M(i.envio), i.guia, transpDe(i), M(i.empaque), M(costoItem(i)), M(i.precio)]))], w: [11, 9, 22, 10, 18, 14, 20, 12, 8, 8, 8, 10, 12, 11, 11, 16, 10, 12, 12] },
     { name: 'Abonos', rows: [H(['Fecha', 'Referencia', 'Código cliente', 'Cliente', 'Venta', 'Valor transacción', 'Otros conceptos', 'Abono', 'Medio', 'Entidad', 'Comprobante', 'Observación', 'Estado']), ...db.pagos.map((p) => [F(p.fecha), p.ref, cli(p.clienteId)?.codigo || '', cli(p.clienteId)?.nombre || '', db.ventas.find((v) => v.id === p.ventaId)?.numero || '', M(p.total), M(p.descuento), M(abono(p)), p.medio, p.entidad, p.comp, p.obs, an(p)])], w: [11, 12, 12, 24, 9, 14, 12, 13, 12, 12, 16, 24, 24] },
     { name: 'Gastos', rows: [H(['Fecha', 'Concepto', 'Categoría', 'Valor', 'Medio', 'Observación', 'Estado']), ...db.gastos.map((g) => [F(g.fecha), g.concepto, g.categoria, M(g.monto), g.medio, g.obs, an(g)])], w: [11, 28, 14, 13, 16, 26, 24] },
     { name: 'Productos', rows: [H(['Catálogo', 'Ingreso', 'Marca', 'Categoría', 'Para', 'Tipo', 'Referencia', 'Código', 'Orden de compra', 'Tallas', 'Colores', 'Unidades', 'Costo', 'Impuesto', 'IVA', 'Envío', 'Precio venta', 'Publicado', 'Observaciones']), ...db.productos.map((p) => [catDe(p) === 'general' ? 'General' : 'Stock', F(p.creado), p.marca, p.categoria, paraDe(p), p.tipo, p.ref, p.codigo || '', p.pedido || '', p.tallas, p.colores, catDe(p) === 'stock' ? p.stock : '', M(p.costo), M(p.impuesto), M(p.iva), M(p.envio), M(p.precio), p.visible ? 'Sí' : 'No', p.obs || ''])], w: [9, 11, 10, 12, 8, 14, 20, 12, 16, 14, 14, 9, 12, 11, 11, 12, 9, 28] },
@@ -1531,8 +1531,8 @@ document.addEventListener('change', async (e) => {
       mErr(`Subiendo foto ${k + 1} de ${files.length}…`);
       try { let url;
         if (MODE === 'server') { const fd = new FormData(); fd.append('foto', file); const res = await fetch('api/foto.php', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF': CSRF } }); const j = await res.json(); if (!res.ok || j.error) throw new Error(j.error); url = j.url; }
-        else url = await resize(file);
-        fdraft.push({ url, fit: 'cover', zoom: 1, x: 50, y: 50 });
+        else url = await resize(file, 1000, true);
+        fdraft.push({ url, fit: 'contain', zoom: 1, x: 50, y: 50 });
       } catch { malas++; }
       fRefresh();
     }
@@ -1564,8 +1564,13 @@ let fDrag = null;
 document.addEventListener('pointerdown', (e) => { const fr = e.target.closest?.('#fFrame'); if (!fr || !fdraft[fsel]) return; e.preventDefault(); fr.setPointerCapture?.(e.pointerId); fDrag = { x: e.clientX, y: e.clientY, fx: fdraft[fsel].x, fy: fdraft[fsel].y, w: fr.clientWidth, h: fr.clientHeight }; });
 document.addEventListener('pointermove', (e) => { if (!fDrag) return; const f = fdraft[fsel], k = 100 / Math.max(1, f.zoom); f.x = clampN(fDrag.fx - ((e.clientX - fDrag.x) / fDrag.w) * k, 0, 100, 50); f.y = clampN(fDrag.fy - ((e.clientY - fDrag.y) / fDrag.h) * k, 0, 100, 50); fPaint(); });
 document.addEventListener('pointerup', () => { fDrag = null; });
-function resize(file, maxPx = 900) {
-  return new Promise((res, rej) => { const r = new FileReader(); r.onerror = rej; r.onload = () => { const img = new Image(); img.onerror = rej; img.onload = () => { const k = Math.min(1, maxPx / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.8)); }; img.src = r.result; }; r.readAsDataURL(file); });
+/** Achica la imagen. Con cuadro = true la deja cuadrada, centrada y con fondo blanco, para que todas las fotos midan igual. */
+function resize(file, maxPx = 900, cuadro = false) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onerror = rej; r.onload = () => { const img = new Image(); img.onerror = rej; img.onload = () => {
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    if (cuadro) { const L = maxPx, m = Math.round(L * 0.04), k = Math.min((L - 2 * m) / img.width, (L - 2 * m) / img.height), w = Math.round(img.width * k), h = Math.round(img.height * k); c.width = c.height = L; g.fillStyle = '#fff'; g.fillRect(0, 0, L, L); g.imageSmoothingQuality = 'high'; g.drawImage(img, Math.round((L - w) / 2), Math.round((L - h) / 2), w, h); }
+    else { const k = Math.min(1, maxPx / Math.max(img.width, img.height)); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); }
+    res(c.toDataURL('image/jpeg', 0.85)); }; img.src = r.result; }; r.readAsDataURL(file); });
 }
 document.addEventListener('submit', async (e) => {
   e.preventDefault();

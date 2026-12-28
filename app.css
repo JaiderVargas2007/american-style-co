@@ -275,3 +275,6 @@ td.r,th.r{text-align:right}
 .hora24{display:flex;align-items:center;gap:6px}
 .hora24 select{min-height:46px;min-width:74px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:17px;padding:0 8px}
 .tbl tr.total td,table tr.total td{border-top:2px solid var(--ink);background:var(--soft)}
+
+/* Fotos de producto siempre sobre fondo blanco */
+.tag .ph,.galMain,.fthumb .fimg,.galThumbs button,.fframe,.pick img{background:#fff}

@@ -16,12 +16,20 @@ if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP
 $src = @imagecreatefromstring((string)file_get_contents($f['tmp_name']));
 if (!$src) fail('No se pudo leer la imagen.');
 $w = imagesx($src); $h = imagesy($src);
-$max = ($_POST['uso'] ?? '') === 'banner' ? 1800 : 1000; // los banners son anchos
-$k = min(1, $max / max($w, $h));
-$nw = (int)round($w * $k); $nh = (int)round($h * $k);
-$dst = imagecreatetruecolor($nw, $nh);
-imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
-imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+if (($_POST['uso'] ?? '') === 'banner') { // los banners son anchos: se respeta su forma
+    $k = min(1, 1800 / max($w, $h));
+    $nw = (int)round($w * $k); $nh = (int)round($h * $k);
+    $dst = imagecreatetruecolor($nw, $nh);
+    imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+} else { // fotos de producto: todas cuadradas de 1000 x 1000, centradas y con fondo blanco
+    $L = 1000; $m = 40;
+    $k = min(($L - 2 * $m) / $w, ($L - 2 * $m) / $h);
+    $nw = (int)round($w * $k); $nh = (int)round($h * $k);
+    $dst = imagecreatetruecolor($L, $L);
+    imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+    imagecopyresampled($dst, $src, intdiv($L - $nw, 2), intdiv($L - $nh, 2), 0, 0, $nw, $nh, $w, $h);
+}
 
 $dir = dirname(__DIR__) . '/uploads/productos';
 if (!is_dir($dir)) mkdir($dir, 0755, true);
