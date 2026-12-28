@@ -22,7 +22,7 @@ Para empezar de cero: en phpMyAdmin borra la base `asc_db`, créala otra vez e i
 
 ## Si ya habías importado la base antes de diciembre de 2026
 
-Abre phpMyAdmin → tu base → pestaña **SQL**, pega el contenido de `sql/actualizacion-2026-12.sql` y ejecútalo una sola vez. Agrega la dirección del cliente y el código de producto. Si vas a importar la base desde cero, no hace falta.
+Abre phpMyAdmin → tu base → pestaña **SQL**, pega el contenido de `sql/actualizacion-2026-12.sql` y ejecútalo una sola vez. Agrega los campos nuevos (dirección del cliente, código de producto, transportadora, cobros, recordatorios, etc.). Si vas a importar la base desde cero, no hace falta.
 
 ## Subir a Hostinger
 

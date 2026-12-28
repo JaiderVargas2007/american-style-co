@@ -23,7 +23,8 @@ const num = (x) => +String(x ?? '').replace(/\D/g, '') || 0;
 const fmtIn = (v) => (v ? Number(v).toLocaleString('es-CO') : '');
 const MEDIOS = ['Bre-B', 'Transferencia', 'Efectivo'];
 const GMEDIOS = [...MEDIOS, 'Saldo en caja', 'Tarjeta de crédito'];
-const GCATS = ['Empaques', 'Envíos', 'Publicidad', 'Nómina', 'Equipos', 'Otros'];
+const GCATS = ['Empaques', 'Envíos', 'Publicidad', 'Nómina', 'Equipos', 'Administrativos', 'Papelería', 'Servicios', 'Logísticos', 'Compras', 'Otros'];
+const TRANSP = ['Coordinadora', 'Deblex'];
 const GENEROS = ['Hombre', 'Mujer', 'Unisex'];
 const ENTIDADES = ['Falabella', 'Nequi', 'BBVA', 'Daviplata', 'Efectivo', 'Otra'];
 const COLORES = ['Negro', 'Blanco', 'Gris', 'Gris oscuro', 'Azul', 'Azul oscuro', 'Azul claro', 'Verde', 'Verde oliva', 'Verde militar', 'Café', 'Beige', 'Khaki', 'Arena', 'Rojo', 'Vinotinto', 'Naranja', 'Amarillo', 'Rosado', 'Morado', 'Camuflado', 'Multicolor'];
@@ -47,10 +48,17 @@ const TALLAS = {
 };
 const pnum = (x) => { const n = parseFloat(String(x).replace(',', '.')); return isFinite(n) ? n : null; };
 const toCol = (g, us) => { const n = pnum(us); const r = TALLAS[g]?.find(([u]) => u === n); return r ? String(r[1]).replace('.', ',') : ''; };
+/* Listas de tallas: "39, 40" ↔ "8, 8.5". Se separan con coma y espacio, o con / o ;. */
+const splitT = (x) => String(x || '').split(/\s*[;/]\s*|,\s+/).map((t) => t.trim()).filter(Boolean);
+const convLista = (g, x, fn) => { const ts = splitT(x); if (!ts.length) return ''; const r = ts.map((t) => fn(GENEROS.includes(g) && g !== 'Unisex' ? g : 'Hombre', t)); return r.every(Boolean) ? r.map((t) => t.replace(',', '.')).join(', ') : ''; };
+const transpDe = (i) => (i.transportadora || '').trim();
+const transpGrupo = (t) => (!t ? '' : TRANSP.find((x) => norm(x) === norm(t)) || 'Otra');
 const toUs = (g, col) => { const n = pnum(col); const r = TALLAS[g]?.find(([, c]) => c === n); return r ? String(r[0]).replace('.', ',') : ''; };
 const catDe = (p) => (p.catalogo === 'general' ? 'general' : 'stock');
 const paraDe = (p) => (GENEROS.includes(p.genero) ? p.genero : '');
-const disponible = (p) => catDe(p) === 'general' || p.stock > 0;
+const enCatalogo = (p, K) => catDe(p) === K || (K === 'general' && catDe(p) === 'stock' && !!p.enGeneral);
+const disponibleEn = (p, K) => catDe(p) === 'general' || (K === 'general' && p.enGeneral) || p.stock > 0;
+const disponible = (p) => disponibleEn(p, ui.tK || 'stock');
 const fotosDe = (p) => (Array.isArray(p.fotos) && p.fotos.length ? p.fotos : p.foto ? [{ url: p.foto }] : []);
 const clampN = (v, a, b, d) => { const n = +v; return isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
 /** Encuadre de una foto: recortada o completa, con zoom y punto de enfoque, igual en tarjetas y vistas. */
@@ -73,7 +81,7 @@ applyTheme();
 
 /* ---------- Datos de ejemplo ---------- */
 const ago = (n, h = 10) => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(h, (n * 7) % 60, 0, 0); return d.toISOString(); };
-const item = (o) => ({ marca: 'Columbia', genero: 'Hombre', tipo: '', ref: '', codigo: '', talla: '', tallaUS: '', color: '', costoU: 0, impuesto: 0, envio: 0, empaque: EMPAQUE, precio: 0, pedido: '', guia: '', ...o });
+const item = (o) => ({ marca: 'Columbia', genero: 'Hombre', tipo: '', ref: '', codigo: '', talla: '', tallaUS: '', color: '', transportadora: '', costoU: 0, impuesto: 0, envio: 0, empaque: EMPAQUE, precio: 0, pedido: '', guia: '', ...o });
 function seed() {
   const c = (id, n, nombre, tel, ciudad, unidad, origen, ref, d) => ({ id, codigo: 'CLI-' + String(n).padStart(4, '0'), nombre, telefono: tel, cedula: '', ciudad, unidad, origen, ref, obs: '', creado: ago(d) });
   const clientes = [
@@ -126,7 +134,7 @@ function seed() {
     { id: 'g3', fecha: ago(28), concepto: 'Logo', categoria: 'Publicidad', monto: 200000, medio: 'Efectivo', obs: '' },
     { id: 'g4', fecha: ago(3), concepto: 'Tarjetas de presentación', categoria: 'Publicidad', monto: 130000, medio: 'Efectivo', obs: '' },
   ];
-  return { v: 2, clientes, productos, ventas, pagos, gastos, pedidos: [], historial: [], ajustes: { nombre: 'American Style Co', responsable: '', ciudad: 'Bogotá', direccion: '', whatsapp: '3208109722', facebook: 'https://www.facebook.com/share/1HBCheonKe/', instagram: 'https://www.instagram.com/american.style.co/', tiktok: 'https://www.tiktok.com/@american.style.co', vendedores: [], categorias: [...CATS], banners: { stock: [], general: [] } } };
+  return { v: 2, clientes, productos, ventas, pagos, gastos, pedidos: [], historial: [], notas: [], ajustes: { nombre: 'American Style Co', responsable: '', ciudad: 'Bogotá', direccion: '', whatsapp: '3208109722', facebook: 'https://www.facebook.com/share/1HBCheonKe/', instagram: 'https://www.instagram.com/american.style.co/', tiktok: 'https://www.tiktok.com/@american.style.co', vendedores: [], categorias: [...CATS], banners: { stock: [], general: [] } } };
 }
 const vacio = () => { const s = seed(); return { ...s, clientes: [], productos: [], ventas: [], pagos: [], gastos: [], pedidos: [], historial: [] }; };
 let db;
@@ -144,6 +152,11 @@ if (!db || db.v !== 2) db = seed();
   }
   delete a.razon; delete a.nit; delete a.correo;
   db.ventas.forEach((v) => { if (v.entrega === 'Pedido') v.entrega = 'En camino'; });
+  if (!Array.isArray(db.notas)) db.notas = [];
+  db.clientes.forEach((c) => { if (c.cobrado === undefined) c.cobrado = ''; });
+  /* La guía vieja guardaba el nombre de la transportadora: pasa a su casilla. */
+  const moverGuia = (i) => { if (!i.transportadora && i.guia && !/\d/.test(i.guia)) { i.transportadora = i.guia; i.guia = ''; } };
+  db.ventas.forEach((v) => v.items.forEach(moverGuia)); db.productos.forEach(moverGuia);
   db.productos.forEach((x) => { if (!x.catalogo) x.catalogo = 'stock'; if (!Array.isArray(x.fotos)) x.fotos = x.foto ? [{ url: x.foto }] : []; });
 }
 /* MODE 'demo': todo en este navegador. MODE 'server': API PHP + MySQL (Hostinger o XAMPP). */
@@ -170,6 +183,16 @@ const log = (accion, detalle) => { const h = { id: uid(), fecha: new Date().toIS
 save();
 
 /* ---------- Cálculos ---------- */
+/* Cuenta de empaques: lo que cada venta aparta para empaque (ya va en el costo del producto)
+   menos lo gastado en la categoría Empaques. Por eso los gastos de empaques no se restan otra vez de la ganancia. */
+const esEmpaque = (g) => norm(g.categoria || '') === 'empaques';
+const gastosNegocio = (arr) => vivas(arr).filter((g) => !esEmpaque(g));
+function cuentaEmpaques(dentro = () => true) {
+  const entra = vivas(db.ventas).filter((v) => dentro(v.fecha)).reduce((a, v) => a + v.items.reduce((t, i) => t + (+i.empaque || 0), 0), 0);
+  const sale = vivas(db.gastos).filter((g) => esEmpaque(g) && dentro(g.fecha)).reduce((a, g) => a + g.monto, 0);
+  return { entra, sale, saldo: entra - sale };
+}
+const empaqueBox = (E, titulo, nota) => `<div class="empq"><div class="empq-h"><b>${titulo}</b><span class="hint" style="margin:0">${nota}</span></div><div class="empq-n"><div><small>Apartado en ventas</small><b class="x">${money(E.entra)}</b></div><div><small>Gastado en empaques</small><b class="x">${money(E.sale)}</b></div><div><small>${E.saldo < 0 ? 'Por recuperar con ventas' : 'Disponible para empaques'}</small><b class="x ${E.saldo < 0 ? 'money-debt' : 'money-ok'}">${money(Math.abs(E.saldo))}</b></div></div></div>`;
 const costoItem = (i) => (i.costoU || 0) + (i.impuesto || 0) + (i.envio || 0) + (i.empaque || 0);
 const tot = (v) => v.items.reduce((s, i) => s + (i.precio || 0), 0);
 const cost = (v) => v.items.reduce((s, i) => s + costoItem(i), 0);
@@ -213,7 +236,7 @@ const pill = (m) => `<span class="pill p-${m.nivel}">${esc(m.label)}</span>`;
 const punches = (n, max, total = Math.max(max, n)) => `<span class="punch" aria-label="${n} de ${max} abonos">${Array.from({ length: Math.min(total, 8) }, (_, i) => `<i class="${i < n ? (i >= max ? 'over' : 'on') : ''}"></i>`).join('')}</span>`;
 
 /* ---------- Estado de la interfaz ---------- */
-const ui = { periodo: 'mes', vfiltro: 'todas', ventrega: 'todas', vanio: 'todo', vmarca: 'Todas', ames: 'todo', amedio: 'Todos', aent: 'Todas', pmes: 'todo', pord: 'recientes', vq: '', vper: 'mes', vdesde: isoDay(new Date(Date.now() - 6 * DIA)), vhasta: isoDay(), cq: '', cfiltro: 'Todos', canio: 'Todos', ganio: 'Todos', pq: '', pfiltro: 'Todo', pcat: 'stock', gal: 0, pmarca: 'Todas', ppara: 'Todos', ptipo: 'Todos', kmes: 'todo', cliAnio: 'todo', rinv: 'normal', kfiltro: 'todos', kq: '', mfiltro: 'todo', mq: '', mlim: 60, aq: '', alim: 60,
+const ui = { periodo: 'mes', vfiltro: 'todas', ventrega: 'todas', gcat: 'Todas', vtransp: 'Todas', kcobro: 'todos', vanio: 'todo', vmarca: 'Todas', ames: 'todo', amedio: 'Todos', aent: 'Todas', pmes: 'todo', pord: 'recientes', vq: '', vper: 'mes', vdesde: isoDay(new Date(Date.now() - 6 * DIA)), vhasta: isoDay(), cq: '', cfiltro: 'Todos', canio: 'Todos', ganio: 'Todos', pq: '', pfiltro: 'Todo', pcat: 'stock', gal: 0, pmarca: 'Todas', ppara: 'Todos', ptipo: 'Todos', kmes: 'todo', cliAnio: 'todo', rinv: 'normal', kfiltro: 'todos', kq: '', mfiltro: 'todo', mq: '', mlim: 60, aq: '', alim: 60,
   r: { per: 'mes', desde: isoDay(new Date(Date.now() - 29 * DIA)), hasta: isoDay(), marca: 'Todas' }, t: { q: '', cat: 'Todo', marca: 'Todas', para: 'Todos', tipo: 'Todos' } };
 let draft = null, cart = [];
 const logged = () => (MODE === 'server' ? SESION : true);
@@ -263,7 +286,7 @@ function vInicio() {
   const now = new Date(), P = ui.periodo;
   const vs = vivas(db.ventas).filter((v) => inRange(v.fecha, P));
   const vendido = vs.reduce((s, v) => s + tot(v), 0), util = vs.reduce((s, v) => s + tot(v) - cost(v), 0);
-  const gastos = vivas(db.gastos).filter((g) => inRange(g.fecha, P)).reduce((s, g) => s + g.monto, 0);
+  const gastos = gastosNegocio(db.gastos).filter((g) => inRange(g.fecha, P)).reduce((s, g) => s + g.monto, 0);
   const cobrado = vivas(db.pagos).filter((p) => inRange(p.fecha, P)).reduce((s, p) => s + abono(p), 0);
   const cart_ = db.clientes.map((c) => { const cu = cuenta(c.id); return { c, cu, m: mora(c.id, cu) }; }).filter((x) => x.cu.saldo > 0).sort((a, b) => b.m.dias - a.m.dias);
   const porCobrar = cart_.reduce((s, x) => s + x.cu.saldo, 0);
@@ -276,6 +299,9 @@ function vInicio() {
   const pendL = db.pedidos.filter((p) => p.estado === 'Pendiente').sort((a, b) => b.fecha.localeCompare(a.fecha));
   return shell(`${band(`<div class="lbl">${titulo}</div><div class="x big" data-count="${util}">$0</div>`)}
   <div class="wrap">
+    <section class="notas sec" aria-label="Recordatorios"><div class="notas-h"><b>Recordatorios</b>${(db.notas || []).length ? `<span class="hint" style="margin:0">${db.notas.length}</span>` : ''}</div>
+      ${(db.notas || []).length ? `<ul>${db.notas.map((n) => `<li><span class="grow">${esc(n.texto)}</span><button class="nota-x" data-act="notaDel" data-id="${n.id}" aria-label="Quitar recordatorio: ${esc(n.texto)}" title="Quitar">✕</button></li>`).join('')}</ul>` : ''}
+      <form id="fNota" class="nota-add"><input name="t" maxlength="200" placeholder="Agregar un recordatorio, por ejemplo: llamar a Laura el viernes" autocomplete="off"><button class="btn sm solid">Agregar</button></form></section>
     ${pendL.length ? `<a class="aviso sec" href="#pedidos"><span class="aviso-n x">${pendL.length}</span><span class="grow"><b>${pendL.length === 1 ? 'Tienes un pedido nuevo del catálogo' : `Tienes ${pendL.length} pedidos nuevos del catálogo`}</b><br><span style="font-size:14px">${esc(pendL.slice(0, 3).map((p) => `${p.numero} de ${p.nombre}`).join(', '))}${pendL.length > 3 ? '…' : ''}. ${pendL.length === 1 ? 'Revísalo para aprobarlo o rechazarlo.' : 'Revísalos para aprobarlos o rechazarlos.'}</span></span><span aria-hidden="true" style="font-size:22px">›</span></a>` : ''}
     ${tabs('periodo', [['semana', 'Semana'], ['mes', 'Mes'], ['año', 'Año'], ['todo', 'Todo']], P)}
     <div class="stats" style="margin-top:12px">
@@ -348,9 +374,9 @@ function enPeriodo(iso, per, desde, hasta) {
 }
 function vVentas() {
   const q = ui.vq;
-  const list = [...db.ventas].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((v) => enPeriodo(v.fecha, ui.vper, ui.vdesde, ui.vhasta)).filter((v) => enMesAnio(v.fecha, ui.vanio)).filter((v) => ui.vmarca === 'Todas' || v.items.some((i) => i.marca === ui.vmarca)).map((v) => { const cu = cuenta(v.clienteId), x = cu.ventas.get(v.id); return { v, x }; })
+  const list = [...db.ventas].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((v) => enPeriodo(v.fecha, ui.vper, ui.vdesde, ui.vhasta)).filter((v) => enMesAnio(v.fecha, ui.vanio)).filter((v) => ui.vmarca === 'Todas' || v.items.some((i) => i.marca === ui.vmarca)).filter((v) => ui.vtransp === 'Todas' || v.items.some((i) => transpGrupo(transpDe(i)) === ui.vtransp)).map((v) => { const cu = cuenta(v.clienteId), x = cu.ventas.get(v.id); return { v, x }; })
     .filter(({ v, x }) => ui.vfiltro === 'todas' || (ui.vfiltro === 'anuladas' ? v.anulado : !v.anulado && (ui.vfiltro === 'debe' ? x && x.total > x.pagado : x && x.total <= x.pagado)))
-    .filter(({ v }) => !q || has(`${v.numero} ${cli(v.clienteId)?.nombre} ${v.items.map((i) => descItem(i) + ' ' + i.pedido + ' ' + (i.codigo || '') + ' ' + (i.guia || '')).join(' ')}`, q));
+    .filter(({ v }) => !q || has(`${v.numero} ${cli(v.clienteId)?.nombre} ${v.items.map((i) => descItem(i) + ' ' + i.pedido + ' ' + (i.codigo || '') + ' ' + (i.guia || '') + ' ' + transpDe(i)).join(' ')}`, q));
   const ent = (v) => (v.entrega === 'Entregado' ? 'Entregado' : 'En camino');
   const cuentaEnt = (k) => list.filter(({ v }) => !v.anulado && ent(v) === k).length;
   const lista = list.filter(({ v }) => ui.ventrega === 'todas' || (!v.anulado && ent(v) === ui.ventrega));
@@ -360,6 +386,7 @@ function vVentas() {
     ${ui.vper === 'rango' ? `<div class="two"><label class="field">Desde<input type="date" data-in="vdesde" value="${ui.vdesde}"></label><label class="field">Hasta<input type="date" data-in="vhasta" value="${ui.vhasta}"></label></div>` : ''}
     ${mesAnioUI('vanio', ui.vanio, db.ventas.map((v) => v.fecha))}
     ${chipRow('Marca', 'vmarca', [['Todas', 'Todas'], ...MARCAS.map((m) => [m, m === '5.11' ? '5.11 Tactical' : m])], ui.vmarca)}
+    ${chipRow('Transportadora', 'vtransp', [['Todas', 'Todas'], ...TRANSP.map((t) => [t, t]), ['Otra', 'Otra']], ui.vtransp)}
     <div class="chips" style="margin-top:12px">${[['todas', 'Todas'], ['debe', 'Con saldo'], ['pagadas', 'Pagadas'], ['anuladas', 'Anuladas']].map(([k, l]) => `<button class="${ui.vfiltro === k ? 'on' : ''}" data-act="set" data-k="vfiltro" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="field" style="margin-top:12px">Entrega<div class="chips">${[['todas', 'Todas'], ['En camino', `En camino (${cuentaEnt('En camino')})`], ['Entregado', `Entregado (${cuentaEnt('Entregado')})`]].map(([k, l]) => `<button class="${ui.ventrega === k ? 'on' : ''}" data-act="set" data-k="ventrega" data-v="${k}">${l}</button>`).join('')}</div></div>
     ${(() => { const vv = lista.filter(({ v }) => !v.anulado), its = vv.flatMap(({ v }) => v.items);
@@ -411,7 +438,8 @@ function vNueva() {
         ${f(i, 'color', 'Color', { list: 'colores', ph: 'Negro', hint: 'Elige de la lista o escribe otro.' })}
         <h3 style="margin:16px 0 0;font-size:15px">Costos</h3>
         <div class="two">${f(i, 'costoU', 'Precio de compra', { n: 1, hint: 'Lo que pagaste en la tienda (Amazon, 5.11…).' })}${f(i, 'impuesto', 'Impuesto', { n: 1, hint: 'El impuesto de esa compra, si hubo.' })}</div>
-        <div class="two">${f(i, 'envio', 'Envío', { n: 1, hint: 'Lo que costó traerlo: casillero o transportadora.' })}${f(i, 'guia', 'Guía o transportadora', { ph: 'Coordinadora USA' })}</div>
+        <div class="two">${f(i, 'envio', 'Envío', { n: 1, hint: 'Lo que costó traerlo: casillero o transportadora.' })}${f(i, 'guia', 'Número de guía', { ph: '7500123456' })}</div>
+        ${f(i, 'transportadora', 'Transportadora', { ph: 'Escribe o elige una' })}<div class="chips" style="margin-top:6px" aria-label="Transportadoras sugeridas">${TRANSP.map((t) => `<button class="${norm(transpDe(it)) === norm(t) ? 'on' : ''}" data-act="itTransp" data-i="${i}" data-v="${t}">${t}</button>`).join('')}<span class="hint" style="align-self:center;margin:0">Sugeridas</span></div>
         ${f(i, 'empaque', 'Empaque', { n: 1, hint: 'Caja o bolsa. $4.000 por defecto.' })}
         <div class="note">${it.costoU ? `Costo total <b class="num">${money(c)}</b>. Con 25 % de margen se vendería en <b class="num">${money(minPrice(c))}</b>. <button class="btn sm" data-act="usar25" data-i="${i}">Usar este precio</button>` : 'Escribe el precio de compra para calcular el costo total y el precio sugerido con 25 % de margen.'}</div>
         <label class="field">Precio de venta (lo eliges tú)<input class="x" inputmode="numeric" data-in="it.${i}.precio" value="${fmtIn(it.precio)}" style="font-size:20px"></label>
@@ -448,7 +476,7 @@ function vVenta(id) {
         <span class="pill" style="background:${v.anulado ? '#4A5D73' : S > 0 ? '#C24A00' : '#0A7D50'};color:#fff">${v.anulado ? 'Anulada' : S > 0 ? 'Debe' : 'Pagada'}</span></div>
         ${c ? `<a href="#cliente-${c.id}" style="display:inline-block;margin-top:8px;font-weight:700">Ver cuenta completa del cliente</a>` : ''}</div>
       <div class="cut"></div>
-      <div class="tk scroll"><table><thead><tr><th>Producto</th><th class="r">Costo</th><th class="r">Precio</th></tr></thead><tbody>${v.items.map((i) => `<tr><td><b>${esc(i.marca)}</b> ${esc(descItem(i))}${i.pedido ? `<br><small style="color:var(--mut)">Pedido ${esc(i.pedido)}${i.guia ? `, guía ${esc(i.guia)}` : ''}</small>` : ''}</td><td class="r num">${money(costoItem(i))}</td><td class="r num x">${money(i.precio)}</td></tr>`).join('')}</tbody></table>
+      <div class="tk scroll"><table><thead><tr><th>Producto</th><th class="r">Costo</th><th class="r">Precio</th></tr></thead><tbody>${v.items.map((i) => `<tr><td><b>${esc(i.marca)}</b> ${esc(descItem(i))}${i.pedido ? `<br><small style="color:var(--mut)">Pedido ${esc(i.pedido)}${i.guia ? `, guía ${esc(i.guia)}` : ''}${transpDe(i) ? `, ${esc(transpDe(i))}` : ''}</small>` : ''}</td><td class="r num">${money(costoItem(i))}</td><td class="r num x">${money(i.precio)}</td></tr>`).join('')}</tbody></table>
         <p class="money-ok" style="font-weight:600;margin:10px 0 0">Ganancia ${money(T - C)} (${pct(T ? (T - C) / T : 0)})</p></div>
       <div class="cut"></div>
       <div class="tk" style="display:flex;flex-direction:column;gap:16px">
@@ -499,7 +527,9 @@ function vCartera() {
   const all = db.clientes.map((c) => { const cu = cuenta(c.id); return { c, cu, m: mora(c.id, cu), pp: conP ? per(cu) : null }; }).filter((x) => !conP || x.pp.n);
   const q = ui.kq;
   const F = ui.kfiltro;
-  const list = all.filter((x) => (F === 'todos' ? (conP ? true : x.cu.saldo > 0) : F === 'paz' ? x.m.nivel === 'paz' : x.m.nivel === F)).filter((x) => !q || has(`${x.c.nombre} ${x.c.unidad} ${x.c.ciudad}`, q)).sort((a, b) => (conP ? b.pp.util - a.pp.util : 0) || b.m.dias - a.m.dias || b.cu.saldo - a.cu.saldo);
+  const base0 = all.filter((x) => (F === 'todos' ? (conP ? true : x.cu.saldo > 0) : F === 'paz' ? x.m.nivel === 'paz' : x.m.nivel === F)).filter((x) => !q || has(`${x.c.nombre} ${x.c.unidad} ${x.c.ciudad} ${x.c.codigo}`, q));
+  const nCob = base0.filter((x) => x.c.cobrado).length;
+  const list = base0.filter((x) => ui.kcobro === 'todos' || (ui.kcobro === 'si' ? !!x.c.cobrado : !x.c.cobrado)).sort((a, b) => (conP ? b.pp.util - a.pp.util : 0) || b.m.dias - a.m.dias || b.cu.saldo - a.cu.saldo);
   const T = conP ? list.reduce((a, x) => ({ comprado: a.comprado + x.pp.comprado, abonado: a.abonado + x.pp.abonado, debe: a.debe + x.pp.debe, util: a.util + x.pp.util }), { comprado: 0, abonado: 0, debe: 0, util: 0 }) : null;
   const etiq = P === 'todo' ? '' : P.length === 4 ? P : `${MES[+P.slice(5) - 1]} de ${P.slice(0, 4)}`;
   const S = (n) => all.filter((x) => x.m.nivel === n);
@@ -512,10 +542,12 @@ function vCartera() {
     ${conP ? `<div class="stats sec"><div><small>Clientes</small><b class="x">${list.length}</b></div><div><small>Vendido</small><b class="x">${money(T.comprado)}</b></div><div><small>Abonado</small><b class="x money-ok">${money(T.abonado)}</b></div><div><small>Debe</small><b class="x money-debt">${money(T.debe)}</b></div><div class="destacado"><small>Utilidad</small><b class="x money-ok">${money(T.util)}</b></div></div>` : ''}
     <div class="sema sec">${lv.map(([k, l, d, c]) => `<button style="--c:${c}" class="${F === k ? 'on' : ''}" data-act="set" data-k="kfiltro" data-v="${k}"><b class="x">${S(k).length}</b><span style="font-weight:700">${l}</span><br><span style="font-size:13px;color:var(--mut)">${money(sum(S(k)))}</span></button>`).join('')}</div>
     ${tabs('kfiltro', [['todos', 'Todos con saldo'], ...lv.map(([k, l]) => [k, l]), ['paz', 'Paz y salvo']], F)}
-    <div class="panel g2" style="margin-top:14px">${list.map(({ c, cu, m, pp }) => `<a class="row ${rv()}" href="#cliente-${c.id}"><span class="dot" style="background:${m.color}"></span>
+    <div class="cobros sec"><div class="seg" role="group" aria-label="Control de cobros">${[['todos', `Todos (${base0.length})`], ['no', `Sin cobrar (${base0.length - nCob})`], ['si', `Cobrados (${nCob})`]].map(([k, l]) => `<button class="${ui.kcobro === k ? 'on' : ''}" data-act="set" data-k="kcobro" data-v="${k}">${l}</button>`).join('')}</div>
+      <div class="cobros-acc"><button class="btn sm" data-act="xlsCartera" data-v="${F}">Excel de esta lista</button><button class="btn sm" data-act="xlsCobrados">Excel de cobrados</button>${db.clientes.some((c) => c.cobrado) ? '<button class="btn sm" data-act="cobroReset">Reiniciar cobros</button>' : ''}</div></div>
+    <div class="panel g2" style="margin-top:14px">${list.map(({ c, cu, m, pp }) => `<div class="row krow ${rv()}"><a class="klink" href="#cliente-${c.id}"><span class="dot" style="background:${m.color}"></span>
       <div class="grow"><div class="t">${esc(c.nombre)}</div><div class="s">${pp ? `${pp.n} venta${pp.n === 1 ? '' : 's'} en ${esc(etiq)}: compró ${money(pp.comprado)}, <b class="money-ok">utilidad ${money(pp.util)}</b>` : `${esc([c.unidad, c.ciudad].filter(Boolean).join(', ') || 'Sin datos')}. ${cu.ultimoPago ? `Último pago ${fdate(cu.ultimoPago)}, hace ${m.dias} días` : 'Nunca ha pagado'}`}</div></div>
-      <div style="text-align:right"><div class="x num ${(pp ? pp.debe : cu.saldo) ? 'money-debt' : 'money-ok'}">${money(pp ? pp.debe : cu.saldo)}</div>${pill(m)}</div></a>`).join('') || '<div class="row">No hay clientes en este grupo.</div>'}</div>
-    <p style="font-size:13px;color:var(--mut)">El color depende del tiempo desde el último abono. Si el cliente nunca ha abonado, se cuenta desde la venta más antigua que debe.</p>
+      <div style="text-align:right"><div class="x num ${(pp ? pp.debe : cu.saldo) ? 'money-debt' : 'money-ok'}">${money(pp ? pp.debe : cu.saldo)}</div>${pill(m)}</div></a><button class="cobro ${c.cobrado ? 'on' : ''}" data-act="cobro" data-id="${c.id}" aria-pressed="${!!c.cobrado}" title="${c.cobrado ? 'Cobrado el ' + fdateS(c.cobrado) + '. Toca para quitar.' : 'Marcar que ya se le cobró'}">${c.cobrado ? '✓ Cobrado' : 'Cobrar'}</button></div>`).join('') || '<div class="row">No hay clientes en este grupo.</div>'}</div>
+    <p style="font-size:13px;color:var(--mut)">"Cobrado" solo marca que ya se le cobró al cliente; no registra pagos (esos van en Abonos). Reiniciar cobros quita todas las marcas para empezar otra ronda. El color depende del tiempo desde el último abono. Si el cliente nunca ha abonado, se cuenta desde la venta más antigua que debe.</p>
   </div>`, 'cartera');
 }
 
@@ -597,7 +629,7 @@ function vClientes() {
 
 /* ---------- Catálogo (admin) ---------- */
 function vCatalogo() {
-  const q = ui.pq, K = ui.pcat, de = db.productos.filter((p) => catDe(p) === K);
+  const q = ui.pq, K = ui.pcat, de = db.productos.filter((p) => enCatalogo(p, K));
   const utilP = (p) => p.precio - (+p.costo || 0);
   const ORD = { recientes: (a, b) => b.creado.localeCompare(a.creado), 'precio-': (a, b) => b.precio - a.precio, 'precio+': (a, b) => a.precio - b.precio, 'costo-': (a, b) => (b.costo || 0) - (a.costo || 0), 'costo+': (a, b) => (a.costo || 0) - (b.costo || 0), 'util-': (a, b) => utilP(b) - utilP(a), 'util+': (a, b) => utilP(a) - utilP(b) };
   const tiposCat = [...new Set(de.map((p) => p.tipo).filter(Boolean))].sort();
@@ -608,7 +640,7 @@ function vCatalogo() {
   const pub = de.filter((p) => p.visible).length;
   rvn = 0;
   return shell(`${band(`<h1 class="x">Catálogo</h1><div style="font-size:17px;font-weight:600;margin-top:6px">${K === 'stock' ? 'Lo que tienen en stock. Tú eliges qué se publica.' : 'Todo lo que pueden conseguir por encargo, aunque no esté en stock.'} ${pub} de ${de.length} publicados.</div>${searchBox('pq', ui.pq, 'Morral, gorra, talla 41…')}`)}
-  <div class="wrap"><div class="seg sec" style="max-width:520px">${[['stock', `En stock (${db.productos.filter((p) => catDe(p) === 'stock').length})`], ['general', `Catálogo general (${db.productos.filter((p) => catDe(p) === 'general').length})`]].map(([k, l]) => `<button class="${K === k ? 'on' : ''}" data-act="set" data-k="pcat" data-v="${k}">${l}</button>`).join('')}</div>
+  <div class="wrap"><div class="seg sec" style="max-width:520px">${[['stock', `En stock (${db.productos.filter((p) => catDe(p) === 'stock').length})`], ['general', `Catálogo general (${db.productos.filter((p) => enCatalogo(p, 'general')).length})`]].map(([k, l]) => `<button class="${K === k ? 'on' : ''}" data-act="set" data-k="pcat" data-v="${k}">${l}</button>`).join('')}</div>
     ${tabs('pfiltro', [['Todo', 'Todo'], ...cats().map((c) => [c, c]), ['Sin categoría', 'Sin categoría'], ...(K === 'stock' ? [['Agotados', 'Agotados']] : []), ['Ocultos', 'Ocultos']], ui.pfiltro)}
     ${chipRow('Marca', 'pmarca', [['Todas', 'Todas'], ...MARCAS.map((m) => [m, m === '5.11' ? '5.11 Tactical' : m])], ui.pmarca)}
     ${chipRow('Para', 'ppara', [['Todos', 'Todos'], ...GENEROS.map((g) => [g, g])], ui.ppara)}
@@ -619,7 +651,7 @@ function vCatalogo() {
     <div class="btns sec"><button class="btn solid" data-act="producto">Agregar producto</button><button class="btn" data-act="categorias">Categorías</button><button class="btn" data-act="banner" data-v="${K}">Banner${bannersDe(K).length ? ` (${bannersDe(K).length})` : ''}</button><a class="btn" href="#${K === 'stock' ? 'tienda' : 'tienda-general'}">Ver como cliente</a><button class="btn" data-act="compartir" data-v="${K}">Compartir este catálogo</button></div>
     <div class="tags">${list.map((p) => { const n = fotosDe(p).length; return `<button class="tag ${rv()} ${K === 'stock' && !p.stock ? 'out' : ''} ${p.visible ? '' : 'hid'}" data-act="producto" data-id="${p.id}">
       <span class="ph">${portada(p)}${K === 'stock' && !p.stock ? '<span class="soldout">Agotado</span>' : ''}${n > 1 ? `<span class="nfotos">${n} fotos</span>` : ''}</span>
-      <span style="font-size:12px;font-weight:700;color:var(--link)">${esc(p.marca)}, ${esc(p.categoria || 'Sin categoría')}</span><span style="font-weight:700;line-height:1.2">${esc(p.tipo)} ${esc(p.ref)}</span><span style="font-size:13px;color:var(--mut)">${esc(p.tallas)}</span>${paraDe(p) ? `<span style="font-size:12px;color:var(--mut)">Para ${esc(paraDe(p))}</span>` : ''}${p.costo ? `<span style="font-size:12px;color:var(--mut)">Costo ${money(p.costo)} · <b class="money-ok">Utilidad ${money(utilP(p))}</b></span>` : ''}${p.obs ? `<span style="font-size:12px;color:var(--mut);font-style:italic">Obs.: ${esc(p.obs.length > 60 ? p.obs.slice(0, 60) + '…' : p.obs)}</span>` : ''}
+      <span style="font-size:12px;font-weight:700;color:var(--link)">${esc(p.marca)}, ${esc(p.categoria || 'Sin categoría')}</span><span style="font-weight:700;line-height:1.2">${esc(p.tipo)} ${esc(p.ref)}</span><span style="font-size:13px;color:var(--mut)">${esc(p.tallas)}</span>${paraDe(p) ? `<span style="font-size:12px;color:var(--mut)">Para ${esc(paraDe(p))}</span>` : ''}${p.costo ? `<span style="font-size:12px;color:var(--mut)">Costo ${money(p.costo)} · <b class="money-ok">Utilidad ${money(utilP(p))}</b></span>` : ''}${K === 'general' && catDe(p) === 'stock' ? '<span style="font-size:12px;font-weight:700;color:var(--link)">Viene del stock</span>' : ''}${p.obs ? `<span style="font-size:12px;color:var(--mut);font-style:italic">Obs.: ${esc(p.obs.length > 60 ? p.obs.slice(0, 60) + '…' : p.obs)}</span>` : ''}
       <span class="foot"><span class="x" style="font-size:17px">${money(p.precio)}</span><span style="font-size:12px;font-weight:700;color:${!p.visible ? 'var(--mut)' : K === 'general' || p.stock ? 'var(--ok)' : 'var(--debt)'}">${!p.visible ? 'Oculto' : K === 'general' ? 'Publicado' : p.stock ? p.stock + ' en stock' : 'Agotado'}</span></span></button>`; }).join('')}</div>
     ${list.length ? '' : `<p class="sec">${de.length ? 'No hay productos con ese filtro.' : K === 'stock' ? 'Aún no hay productos en stock. Toca Agregar producto.' : 'El catálogo general está vacío. Agrega lo que puedan conseguir por encargo.'}</p>`}</div>`, 'catalogo');
 }
@@ -651,14 +683,18 @@ function vGastos() {
   const now = new Date(), anioDe = (g) => String(new Date(g.fecha).getFullYear());
   const todo = [...db.gastos].sort((a, b) => b.fecha.localeCompare(a.fecha));
   const anios = [...new Set([String(now.getFullYear()), ...todo.map(anioDe)])].sort().reverse();
-  const list = todo.filter((g) => ui.ganio === 'Todos' || anioDe(g) === ui.ganio);
+  const cGast = [...new Set([...GCATS, ...todo.map((g) => g.categoria).filter(Boolean)])].filter((c) => todo.some((g) => g.categoria === c));
+  const list = todo.filter((g) => ui.ganio === 'Todos' || anioDe(g) === ui.ganio).filter((g) => ui.gcat === 'Todas' || (g.categoria || 'Sin categoría') === ui.gcat);
   const sum = (arr) => vivas(arr).reduce((s, g) => s + g.monto, 0);
+  const E = cuentaEmpaques();
   const mes = vivas(todo).filter((g) => inRange(g.fecha, 'mes')).reduce((s, g) => s + g.monto, 0);
   const porCat = [...new Set(vivas(list).map((g) => g.categoria || 'Sin categoría'))].map((c) => [c, sum(list.filter((g) => (g.categoria || 'Sin categoría') === c))]).sort((a, b) => b[1] - a[1]);
   rvn = 0;
   return shell(`${band(ui.ganio === 'Todos' ? `<div class="lbl">Gastos de ${MES[now.getMonth()]}</div><div class="x big" data-count="${mes}">$0</div><div style="font-size:19px;font-weight:700;margin-top:8px">En ${now.getFullYear()}: <span class="x">${money(sum(todo.filter((g) => anioDe(g) === String(now.getFullYear()))))}</span></div>`
     : `<div class="lbl">Gastos de ${ui.ganio}</div><div class="x big" data-count="${sum(list)}">$0</div><div style="font-size:19px;font-weight:700;margin-top:8px">${vivas(list).length} gasto${vivas(list).length === 1 ? '' : 's'}</div>`)}
-  <div class="wrap">${tabs('ganio', [['Todos', 'Todos'], ...anios.map((a) => [a, `${a} (${money(sum(todo.filter((g) => anioDe(g) === a)))})`])], ui.ganio)}
+  <div class="wrap">${empaqueBox(E, 'Cuenta de empaques', 'Va aparte de los demás gastos: cada producto vendido aparta su empaque y los gastos de la categoría Empaques se descuentan de aquí.')}
+    ${tabs('ganio', [['Todos', 'Todos'], ...anios.map((a) => [a, `${a} (${money(sum(todo.filter((g) => anioDe(g) === a)))})`])], ui.ganio)}
+    ${cGast.length > 1 ? chipRow('Categoría', 'gcat', [['Todas', 'Todas'], ...cGast.map((c) => [c, c])], ui.gcat) : ''}
     ${ui.ganio !== 'Todos' && porCat.length ? `<div class="stats sec">${porCat.map(([c, v]) => `<div><small>${esc(c)}</small><b class="x">${money(v)}</b></div>`).join('')}</div>` : ''}
     <button class="btn solid sec" data-act="gasto">Registrar gasto</button>
     <div class="panel g2" style="margin-top:16px">${list.map((g) => `<div class="row ${rv()}"><div class="grow"><div class="t ${g.anulado ? 'void' : ''}">${esc(g.concepto)}</div><div class="s">${fdateL(g.fecha)}. ${esc(g.categoria || 'Sin categoría')}, ${esc(g.medio)}${g.obs ? '. ' + esc(g.obs) : ''}</div>${g.anulado ? `<div class="warn">Anulado: ${esc(g.anulado.motivo)}</div>` : ''}</div><span class="x num money-debt ${g.anulado ? 'void' : ''}">−${money(g.monto)}</span>${g.anulado ? '' : `<button class="btn sm" data-act="editGasto" data-id="${g.id}">Editar</button><button class="btn sm" data-act="anular" data-t="gastos" data-id="${g.id}">Anular</button>`}</div>`).join('') || '<div class="row">Aún no hay gastos.</div>'}</div></div>`, 'gastos');
@@ -671,6 +707,8 @@ function rango() {
   if (R.per === 'mes') return [new Date(n.getFullYear(), n.getMonth(), 1), n];
   if (R.per === 'año') return [new Date(n.getFullYear(), 0, 1), n];
   if (R.per === 'añoant') return [new Date(n.getFullYear() - 1, 0, 1), new Date(n.getFullYear() - 1, 11, 31)];
+  if (/^y\d{4}$/.test(R.per)) { const y = +R.per.slice(1); return [new Date(y, 0, 1), new Date(y, 11, 31)]; }
+  if (R.per === 'todos') { const fs = [...db.ventas, ...db.pagos, ...db.gastos].map((x) => x.fecha).filter(Boolean).sort(); return [fs.length ? new Date(fs[0]) : new Date(n.getFullYear(), 0, 1), n]; }
   return [new Date(R.desde + 'T00:00:00'), new Date(R.hasta + 'T23:59:59')];
 }
 function reporte() {
@@ -679,11 +717,11 @@ function reporte() {
   const mk = ui.r.marca;
   const ventas = vivas(db.ventas).filter((v) => inR(v.fecha));
   const lineas = ventas.flatMap((v) => v.items.filter((i) => mk === 'Todas' || i.marca === mk).map((i) => ({ v, i, c: costoItem(i) })));
-  const pagos = vivas(db.pagos).filter((p) => inR(p.fecha)), gastos = vivas(db.gastos).filter((g) => inR(g.fecha));
-  const dias = (b - a) / DIA, byMonth = dias > 62;
-  const key = (iso) => { const d = new Date(iso); return byMonth ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : isoDay(d); };
-  const label = (k) => byMonth ? `${MES[+k.slice(5) - 1].slice(0, 3)} ${k.slice(0, 4)}` : `${+k.slice(8)} ${MES[+k.slice(5, 7) - 1].slice(0, 3)}`;
-  const keys = []; for (let d = new Date(a); d <= b; d = byMonth ? new Date(d.getFullYear(), d.getMonth() + 1, 1) : new Date(d.getTime() + DIA)) { const k = key(d.toISOString()); if (!keys.includes(k)) keys.push(k); }
+  const pagos = vivas(db.pagos).filter((p) => inR(p.fecha)), gastos = gastosNegocio(db.gastos).filter((g) => inR(g.fecha));
+  const dias = (b - a) / DIA, byYear = ui.r.per === 'todos' && b.getFullYear() > a.getFullYear(), byMonth = !byYear && dias > 62;
+  const key = (iso) => { const d = new Date(iso); return byYear ? String(d.getFullYear()) : byMonth ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : isoDay(d); };
+  const label = (k) => byYear ? k : byMonth ? `${MES[+k.slice(5) - 1].slice(0, 3)} ${k.slice(0, 4)}` : `${+k.slice(8)} ${MES[+k.slice(5, 7) - 1].slice(0, 3)}`;
+  const keys = []; for (let d = new Date(a); d <= b; d = byYear ? new Date(d.getFullYear() + 1, 0, 1) : byMonth ? new Date(d.getFullYear(), d.getMonth() + 1, 1) : new Date(d.getTime() + DIA)) { const k = key(d.toISOString()); if (!keys.includes(k)) keys.push(k); }
   const per = keys.map((k) => { const L = lineas.filter((x) => key(x.v.fecha) === k), V = L.reduce((s, x) => s + x.i.precio, 0), C = L.reduce((s, x) => s + x.c, 0); return { k, label: label(k), ventas: V, costo: C, util: V - C, cobrado: pagos.filter((p) => key(p.fecha) === k).reduce((s, p) => s + abono(p), 0), gastos: gastos.filter((g) => key(g.fecha) === k).reduce((s, g) => s + g.monto, 0), n: L.length }; });
   const group = (f) => { const m = new Map(); lineas.forEach((x) => { const g = f(x) || 'Sin dato'; const o = m.get(g) || { g, n: 0, ventas: 0, costo: 0 }; o.n++; o.ventas += x.i.precio; o.costo += x.c; m.set(g, o); }); return [...m.values()].map((o) => ({ ...o, util: o.ventas - o.costo })).sort((p, q) => q.util - p.util); };
   const V = lineas.reduce((s, x) => s + x.i.precio, 0), C = lineas.reduce((s, x) => s + x.c, 0);
@@ -694,13 +732,13 @@ function reporte() {
   const origen = ORIGENES.map((o) => ({ g: o, n: nuevos.filter((c) => c.origen === o).length }));
   const cartera = db.clientes.map((c) => { const cu = cuenta(c.id); return { c, cu, m: mora(c.id, cu) }; }).filter((x) => x.cu.saldo > 0).sort((p, q) => q.m.dias - p.m.dias);
   const rank = [...per].filter((p) => p.ventas).sort((p, q) => q.util - p.util).map((p, i) => ({ ...p, pos: i + 1 }));
-  return { a, b, per, porMarca, porTipo, porCliente, porProducto, medios, origen, cartera, lineas, pagos, gastos, V, C, U: V - C, G: gastos.reduce((s, g) => s + g.monto, 0), cobrado: pagos.reduce((s, p) => s + abono(p), 0), rank, byMonth };
+  return { a, b, per, porMarca, porTipo, porCliente, porProducto, medios, origen, cartera, lineas, pagos, gastos, V, C, U: V - C, G: gastos.reduce((s, g) => s + g.monto, 0), cobrado: pagos.reduce((s, p) => s + abono(p), 0), rank, byMonth, byYear, E: cuentaEmpaques(inR) };
 }
 function anual() {
-  const vs = vivas(db.ventas), gs = vivas(db.gastos);
+  const vs = vivas(db.ventas), gs = gastosNegocio(db.gastos);
   const years = [...new Set([...vs.map((v) => new Date(v.fecha).getFullYear()), ...gs.map((g) => new Date(g.fecha).getFullYear())])].sort();
   const mk = ui.r.marca, lin = vs.flatMap((v) => v.items.filter((i) => mk === 'Todas' || i.marca === mk).map((i) => ({ y: new Date(v.fecha).getFullYear(), m: new Date(v.fecha).getMonth(), i, c: costoItem(i) })));
-  const rows = years.map((y) => { const L = lin.filter((x) => x.y === y), V = L.reduce((s, x) => s + x.i.precio, 0), C = L.reduce((s, x) => s + x.c, 0), G = gs.filter((g) => new Date(g.fecha).getFullYear() === y).reduce((s, g) => s + g.monto, 0); return { y, V, C, U: V - C, G, N: V - C - G, n: L.length }; });
+  const rows = years.map((y) => { const L = lin.filter((x) => x.y === y), V = L.reduce((s, x) => s + x.i.precio, 0), C = L.reduce((s, x) => s + x.c, 0), G = gs.filter((g) => new Date(g.fecha).getFullYear() === y).reduce((s, g) => s + g.monto, 0); return { y, V, C, U: V - C, G, N: V - C - G, n: L.length, E: cuentaEmpaques((f) => new Date(f).getFullYear() === y) }; });
   rows.forEach((r, k) => { r.cambio = k && rows[k - 1].U ? (r.U - rows[k - 1].U) / Math.abs(rows[k - 1].U) : null; });
   const mes = MES.map((nm, m) => ({ nm, val: years.map((y) => lin.filter((x) => x.y === y && x.m === m).reduce((s, x) => s + x.i.precio - x.c, 0)) }));
   const marcas = [...new Set(lin.map((x) => x.i.marca))].map((g) => ({ g, val: years.map((y) => lin.filter((x) => x.y === y && x.i.marca === g).reduce((s, x) => s + x.i.precio - x.c, 0)) }));
@@ -720,10 +758,12 @@ function vReportes() {
     return shell(`${band(`<div class="lbl">Comparativo por años</div><h1 class="x" style="margin-top:4px">${A.years.join(', ') || 'Sin datos'}</h1>`)}
     <div class="wrap">${head}
       <div class="btns sec"><button class="btn solid" data-act="xlsx">Descargar Excel con gráficas</button><button class="btn" data-act="pdf">Descargar PDF</button></div>
-      ${box('Ganancia por año', 'Ganancia = vendido menos costo de los productos. Ganancia final = ganancia menos gastos del negocio.', tbl(['Año', 'Vendido', 'Costo', 'Ganancia', '% ganancia', 'Gastos', 'Ganancia final', 'Frente al año anterior'], A.rows.map((r) => `<tr><td><b>${r.y}</b></td><td class="r num">${money(r.V)}</td><td class="r num">${money(r.C)}</td><td class="r num">${money(r.U)}</td><td class="r num">${pct(r.V ? r.U / r.V : 0)}</td><td class="r num">${money(r.G)}</td><td class="r num x ${r.N < 0 ? 'money-debt' : 'money-ok'}" style="font-size:1.08em">${money(r.N)}</td><td class="r num ${r.cambio === null ? '' : r.cambio >= 0 ? 'money-ok' : 'money-debt'}">${r.cambio === null ? 'Primer año' : (r.cambio >= 0 ? '+' : '') + pct(r.cambio)}</td></tr>`), 'Aún no hay ventas registradas.'))}
+      ${(() => { const T = A.rows.reduce((t, r) => ({ V: t.V + r.V, C: t.C + r.C, U: t.U + r.U, G: t.G + r.G, N: t.N + r.N, n: t.n + r.n }), { V: 0, C: 0, U: 0, G: 0, N: 0, n: 0 }); return A.rows.length ? box(`Todos los años juntos (${A.years[0]}–${A.years.at(-1)})`, 'La suma de toda la historia del negocio.', `<div class="stats"><div><small>Vendido</small><b class="x">${money(T.V)}</b></div><div><small>Costo</small><b class="x">${money(T.C)}</b></div><div><small>Ganancia</small><b class="x">${money(T.U)}</b></div><div><small>% ganancia</small><b class="x">${pct(T.V ? T.U / T.V : 0)}</b></div><div><small>Gastos del negocio</small><b class="x money-debt">${money(T.G)}</b></div><div class="destacado"><small>Ganancia final</small><b class="x ${T.N < 0 ? 'money-debt' : 'money-ok'}">${money(T.N)}</b></div><div><small>Productos vendidos</small><b class="x">${T.n}</b></div></div>`) : ''; })()}
+      ${box('Ganancia por año', 'Ganancia = vendido menos costo de los productos (el costo ya incluye el empaque). Ganancia final = ganancia menos los gastos del negocio, sin contar los gastos de empaques, que van en su propia cuenta.', tbl(['Año', 'Vendido', 'Costo', 'Ganancia', '% ganancia', 'Gastos', 'Ganancia final', 'Frente al año anterior'], A.rows.map((r) => `<tr><td><b>${r.y}</b></td><td class="r num">${money(r.V)}</td><td class="r num">${money(r.C)}</td><td class="r num">${money(r.U)}</td><td class="r num">${pct(r.V ? r.U / r.V : 0)}</td><td class="r num">${money(r.G)}</td><td class="r num x ${r.N < 0 ? 'money-debt' : 'money-ok'}" style="font-size:1.08em">${money(r.N)}</td><td class="r num ${r.cambio === null ? '' : r.cambio >= 0 ? 'money-ok' : 'money-debt'}">${r.cambio === null ? 'Primer año' : (r.cambio >= 0 ? '+' : '') + pct(r.cambio)}</td></tr>`), 'Aún no hay ventas registradas.'))}
       ${box('Ganancia de cada mes, año contra año', 'Cada grupo de barras es un mes; cada color, un año.', `<div class="chart" style="height:200px;gap:10px;border-color:var(--ink)">${A.mes.map((m) => `<div style="background:none;display:flex;align-items:flex-end;gap:2px;height:100%;animation:none">${m.val.map((v, k) => `<span title="${m.nm} ${A.years[k]}: ${money(v)}" style="flex:1;height:${v > 0 ? Math.max(2, v / mx * 100) : 0}%;background:${ycol(k, n)};border-radius:2px 2px 0 0;transform-origin:bottom;animation:grow .7s cubic-bezier(.16,1,.3,1) both"></span>`).join('')}</div>`).join('')}</div>
         <div class="months">${MES.map((m) => `<span>${m.slice(0, 3)}</span>`).join('')}</div>
         <p style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin:10px 0 0">${A.years.map((y, k) => `<span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:${ycol(k, n)}"></span>${y}</span>`).join('')}</p>`)}
+      ${box('Cuenta de empaques por año', 'Lo que se apartó en las ventas para empaques, lo que se gastó en empaques y lo que quedó. No cambia la ganancia: el empaque ya está dentro del costo de cada producto.', tbl(['Año', 'Apartado en ventas', 'Gastado en empaques', 'Diferencia del año'], [...A.rows.map((r) => `<tr><td><b>${r.y}</b></td><td class="r num">${money(r.E.entra)}</td><td class="r num">${money(r.E.sale)}</td><td class="r num ${r.E.saldo < 0 ? 'money-debt' : 'money-ok'}">${money(r.E.saldo)}</td></tr>`), (() => { const E = cuentaEmpaques(); return `<tr><td><b>Total</b></td><td class="r num x">${money(E.entra)}</td><td class="r num x">${money(E.sale)}</td><td class="r num x ${E.saldo < 0 ? 'money-debt' : 'money-ok'}">${money(E.saldo)}</td></tr>`; })()]))}
       ${box('Tabla mes por mes', '', tbl(['Mes', ...A.years.map(String)], [...A.mes.map((m) => `<tr><td>${m.nm}</td>${m.val.map((v) => `<td class="r num">${v ? money(v) : '–'}</td>`).join('')}</tr>`), `<tr><td><b>Total</b></td>${tot(A.mes).map((v) => `<td class="r num x">${money(v)}</td>`).join('')}</tr>`]))}
       ${box('Ganancia por marca y año', '', tbl(['Marca', ...A.years.map(String)], A.marcas.map((m) => `<tr><td>${esc(m.g)}</td>${m.val.map((v) => `<td class="r num">${money(v)}</td>`).join('')}</tr>`)))}
     </div>`, 'reportes');
@@ -732,16 +772,19 @@ function vReportes() {
   const inv = db.productos.filter((p) => catDe(p) === 'stock').reduce((a, p) => a + (+p.costo || 0) * (+p.stock || 0), 0), conInv = ui.rinv === 'inventario';
   const finalN = d.U - d.G, finalI = finalN - inv, finalV = conInv ? finalI : finalN;
   const grp = (arr, first = '') => tbl([first, 'Prendas', 'Vendido', 'Ganancia', '% ganancia', 'Parte de la ganancia'], arr.map((o) => `<tr><td>${esc(o.g)}</td><td class="r num">${o.n}</td><td class="r num">${money(o.ventas)}</td><td class="r num">${money(o.util)}</td><td class="r num">${pct(o.ventas ? o.util / o.ventas : 0)}</td><td class="r num">${pct(d.U ? o.util / d.U : 0)}</td></tr>`));
-  return shell(`${band(`<div class="lbl">Ganancia final del periodo${conInv ? ', descontando el stock' : ''}</div><div class="x big">${money(finalV)}</div><div style="font-size:17px;font-weight:700;margin-top:4px">Ganancia ${money(d.U)} menos gastos ${money(d.G)}${conInv ? ` menos inventario en stock ${money(inv)}` : ''}</div><div style="font-size:17px;font-weight:600;margin-top:6px">${fdateL(d.a.toISOString())} a ${fdateL(d.b.toISOString())}</div>`)}
+  const perNom = /^y\d{4}$/.test(R.per) ? `de ${R.per.slice(1)}` : R.per === 'todos' ? `de todos los años (${d.a.getFullYear()}–${d.b.getFullYear()})` : 'del periodo';
+  return shell(`${band(`<div class="lbl">Ganancia final ${perNom}${conInv ? ', descontando el stock' : ''}</div><div class="x big">${money(finalV)}</div><div style="font-size:17px;font-weight:700;margin-top:4px">Ganancia ${money(d.U)} menos gastos del negocio ${money(d.G)}${conInv ? ` menos inventario en stock ${money(inv)}` : ''}</div><div style="font-size:17px;font-weight:600;margin-top:6px">${fdateL(d.a.toISOString())} a ${fdateL(d.b.toISOString())}</div>`)}
   <div class="wrap">${head}
     ${tabs('r.per', [['semana', 'Últimos 7 días'], ['mes', 'Este mes'], ['año', 'Este año'], ['añoant', 'Año pasado'], ['rango', 'Elegir fechas']], R.per)}
+    ${chipRow('O elige un año', 'r.per', [...ANIOS([...db.ventas, ...db.gastos, ...db.pagos].map((x) => x.fecha)).map((y) => ['y' + y, y]), ['todos', 'Todos los años']], R.per)}
     ${R.per === 'rango' ? `<div class="two"><label class="field">Desde<input type="date" data-in="r.desde" value="${R.desde}"></label><label class="field">Hasta<input type="date" data-in="r.hasta" value="${R.hasta}"></label></div>` : ''}
     ${chipRow('Ganancia final', 'rinv', [['normal', 'Normal'], ['inventario', 'Descontando el stock']], ui.rinv)}
     <div class="btns sec"><button class="btn solid" data-act="xlsx">Descargar Excel con gráficas</button><button class="btn" data-act="pdf">Descargar PDF</button></div>
-    ${box('Resumen', 'Ganancia es lo vendido menos el costo de los productos. Ganancia final ya descuenta los gastos. La versión sin el stock también resta lo que hoy está invertido en productos en stock (costo × unidades).', `<div class="stats"><div><small>Vendido</small><b class="x">${money(d.V)}</b></div><div><small>Costo</small><b class="x">${money(d.C)}</b></div><div><small>Ganancia</small><b class="x">${money(d.U)}</b></div><div><small>% ganancia</small><b class="x">${pct(d.V ? d.U / d.V : 0)}</b></div><div><small>Gastos</small><b class="x money-debt">${money(d.G)}</b></div><div class="${conInv ? '' : 'destacado'}"><small>Ganancia final</small><b class="x ${finalN < 0 ? 'money-debt' : 'money-ok'}">${money(finalN)}</b></div><div><small>Inventario en stock</small><b class="x">${money(inv)}</b></div><div class="${conInv ? 'destacado' : ''}"><small>Ganancia final sin el stock</small><b class="x ${finalI < 0 ? 'money-debt' : 'money-ok'}">${money(finalI)}</b></div><div><small>Plata que entró</small><b class="x money-ok">${money(d.cobrado)}</b></div><div><small>Prendas vendidas</small><b class="x">${d.lineas.length}</b></div></div>`)}
-    ${box(`Cómo fue cada ${d.byMonth ? 'mes' : 'día'}`, 'La barra completa es lo vendido; la parte azul, lo que se ganó.', `<div class="chart" style="height:190px;gap:${d.per.length > 20 ? 2 : 6}px">${d.per.map((p, i) => `<div title="${p.label}: vendido ${money(p.ventas)}, ganancia ${money(p.util)}" style="height:${p.ventas ? Math.max(2, p.ventas / max * 100) : 1}%;background:var(--ink);position:relative;animation-delay:${i * 30}ms"><span style="position:absolute;left:0;right:0;bottom:0;height:${p.ventas ? p.util / p.ventas * 100 : 0}%;background:var(--brand)"></span></div>`).join('')}</div>
+    ${box('Resumen', 'Ganancia es lo vendido menos el costo de los productos (el costo ya incluye el empaque). Ganancia final descuenta los gastos del negocio; los gastos de empaques no se restan otra vez porque tienen su propia cuenta, abajo. La versión sin el stock también resta lo que hoy está invertido en productos en stock (costo × unidades).', `<div class="stats"><div><small>Vendido</small><b class="x">${money(d.V)}</b></div><div><small>Costo</small><b class="x">${money(d.C)}</b></div><div><small>Ganancia</small><b class="x">${money(d.U)}</b></div><div><small>% ganancia</small><b class="x">${pct(d.V ? d.U / d.V : 0)}</b></div><div><small>Gastos del negocio</small><b class="x money-debt">${money(d.G)}</b></div><div class="${conInv ? '' : 'destacado'}"><small>Ganancia final</small><b class="x ${finalN < 0 ? 'money-debt' : 'money-ok'}">${money(finalN)}</b></div><div><small>Inventario en stock</small><b class="x">${money(inv)}</b></div><div class="${conInv ? 'destacado' : ''}"><small>Ganancia final sin el stock</small><b class="x ${finalI < 0 ? 'money-debt' : 'money-ok'}">${money(finalI)}</b></div><div><small>Plata que entró</small><b class="x money-ok">${money(d.cobrado)}</b></div><div><small>Prendas vendidas</small><b class="x">${d.lineas.length}</b></div></div>`)}
+    ${box('Cuenta de empaques', '', empaqueBox(d.E, perNom === 'del periodo' ? 'En este periodo' : perNom.replace(/^de /, 'En ').replace('todos', 'todos'), 'Cada producto vendido aparta su empaque; los gastos de la categoría Empaques salen de aquí. No se mezcla con los demás totales.') + `<p class="hint">${(() => { const t = cuentaEmpaques().saldo; return t < 0 ? `Hoy se ha gastado ${money(-t)} más en empaques de lo que las ventas han apartado; se recupera a medida que se vende.` : `Hoy quedan ${money(t)} apartados para empaques.`; })()}</p>`)}
+    ${box(`Cómo fue cada ${d.byYear ? 'año' : d.byMonth ? 'mes' : 'día'}`, 'La barra completa es lo vendido; la parte azul, lo que se ganó.', `<div class="chart" style="height:190px;gap:${d.per.length > 20 ? 2 : 6}px">${d.per.map((p, i) => `<div title="${p.label}: vendido ${money(p.ventas)}, ganancia ${money(p.util)}" style="height:${p.ventas ? Math.max(2, p.ventas / max * 100) : 1}%;background:var(--ink);position:relative;animation-delay:${i * 30}ms"><span style="position:absolute;left:0;right:0;bottom:0;height:${p.ventas ? p.util / p.ventas * 100 : 0}%;background:var(--brand)"></span></div>`).join('')}</div>
       <div class="months">${d.per.map((p, i) => `<span>${d.per.length > 16 && i % Math.ceil(d.per.length / 10) ? '' : p.label.split(' ')[0] + (d.byMonth ? '' : ' ' + p.label.split(' ')[1])}</span>`).join('')}</div>
-      ${tbl([d.byMonth ? 'Mes' : 'Día', 'Vendido', 'Costo', 'Ganancia', '%', 'Plata que entró', 'Gastos'], d.per.filter((p) => p.ventas || p.cobrado || p.gastos).map((p) => `<tr><td>${p.label}</td><td class="r num">${money(p.ventas)}</td><td class="r num">${money(p.costo)}</td><td class="r num">${money(p.util)}</td><td class="r num">${pct(p.ventas ? p.util / p.ventas : 0)}</td><td class="r num">${money(p.cobrado)}</td><td class="r num">${money(p.gastos)}</td></tr>`))}
+      ${tbl([d.byYear ? 'Año' : d.byMonth ? 'Mes' : 'Día', 'Vendido', 'Costo', 'Ganancia', '%', 'Plata que entró', 'Gastos'], d.per.filter((p) => p.ventas || p.cobrado || p.gastos).map((p) => `<tr><td>${p.label}</td><td class="r num">${money(p.ventas)}</td><td class="r num">${money(p.costo)}</td><td class="r num">${money(p.util)}</td><td class="r num">${pct(p.ventas ? p.util / p.ventas : 0)}</td><td class="r num">${money(p.cobrado)}</td><td class="r num">${money(p.gastos)}</td></tr>`))}
       ${d.byMonth && d.rank.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Meses ordenados de mejor a peor</h3>${tbl(['Puesto', 'Mes', 'Ganancia', 'Parte del total'], d.rank.map((p) => `<tr><td>${p.pos}</td><td class="r">${p.label}</td><td class="r num">${money(p.util)}</td><td class="r num">${pct(d.U ? p.util / d.U : 0)}</td></tr>`))}` : ''}`)}
     ${box('Productos vendidos', 'Cada modelo, ordenado por cuántas unidades se vendieron.', grp(d.porProducto.slice(0, 25), 'Producto'))}
     <div class="cols">${box('Por marca', '', grp(d.porMarca, 'Marca'))}${box('Por tipo de producto', '', grp(d.porTipo.slice(0, 12), 'Tipo'))}</div>
@@ -783,7 +826,8 @@ const SOCIAL = {
 };
 const socialLinks = (cls = '') => Object.entries(SOCIAL).filter(([k]) => /^https:\/\//.test(db.ajustes[k] || '')).map(([k, [n, svg]]) => `<a class="tbtn ${cls}" href="${esc(db.ajustes[k])}" target="_blank" rel="noopener" aria-label="${n}" title="${n}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svg}</svg></a>`).join('');
 function vTienda(K = 'stock') {
-  const T = ui.t, A = db.ajustes, q = T.q, base = db.productos.filter((p) => p.visible && catDe(p) === K);
+  ui.tK = K;
+  const T = ui.t, A = db.ajustes, q = T.q, base = db.productos.filter((p) => p.visible && enCatalogo(p, K));
   const list = base.filter((p) => (T.cat === 'Todo' || p.categoria === T.cat) && (T.marca === 'Todas' || p.marca === T.marca) && (T.para === 'Todos' || paraDe(p) === T.para) && (T.tipo === 'Todos' || p.tipo === T.tipo)).filter((p) => !q || has(`${p.tipo} ${p.ref} ${p.colores} ${p.descripcion || ''}`, q))
     .sort((a, b) => disponible(b) - disponible(a) || b.creado.localeCompare(a.creado));
   rvn = 0;
@@ -984,14 +1028,16 @@ function mProducto(id) {
     <div class="field">Fotos<div id="fotosEd">${fotosEditor()}</div></div>
     <div class="field">Marca${chipsHtml('marcas', MARCAS, p.marca)}</div>
     <div class="field">Categoría${chipsHtml('cats', cats(), p.categoria)}</div>
-    <div class="soloStock" ${K === 'En stock' ? '' : 'hidden'}><label class="field">N.º de orden de compra<input name="pedido" value="${esc(p.pedido || '')}" placeholder="111-1541253-7489013"><span class="hint">El número del pedido al proveedor.</span></label></div>
+    <div class="soloStock" ${K === 'En stock' ? '' : 'hidden'}><label class="field">N.º de orden de compra (obligatorio)<input name="pedido" value="${esc(p.pedido || '')}" placeholder="111-1541253-7489013"><span class="hint">El número del pedido al proveedor. Sin él no se guarda en stock.</span></label></div>
     <div class="two"><label class="field">Tipo de producto<input name="tipo" list="tipos2" value="${esc(p.tipo)}" placeholder="Morral"><datalist id="tipos2">${TIPOS.map((t) => `<option value="${t}">`).join('')}</datalist></label><label class="field">Modelo o referencia<input name="ref" value="${esc(p.ref)}" placeholder="RUSH 24 2.0"></label></div>
     <div class="soloStock" ${K === 'En stock' ? '' : 'hidden'}><label class="field">Código de producto<input name="codigo" value="${esc(p.codigo || '')}" placeholder="BM0712-010"></label></div>
     <div class="field">Para${chipsHtml('pgen', GENEROS, paraDe(p) || 'Hombre')}</div>
-    <div class="two"><label class="field">Tallas<input name="tallas" value="${esc(p.tallas)}" placeholder="S, M, L"><span class="hint">Separa con comas las que tienes.</span></label><label class="field">Color<input name="colores" list="colores2" value="${esc(p.colores)}" placeholder="Negro"><datalist id="colores2">${COLORES.map((t) => `<option value="${t}">`).join('')}</datalist></label></div>
+    <div class="two"><label class="field">Tallas Colombia<input name="tallas" value="${esc(p.tallas)}" placeholder="39, 40 o S, M, L"><span class="hint">Separa con coma y espacio.</span></label><label class="field">Tallas Estados Unidos<input name="tallasUS" value="${esc(p.tallasUS || '')}" placeholder="8, 8.5"><span class="hint">En calzado se llena sola con la otra.</span></label></div>
+    <div class="two"><label class="field" style="grid-column:1/-1">Color<input name="colores" list="colores2" value="${esc(p.colores)}" placeholder="Negro"><datalist id="colores2">${COLORES.map((t) => `<option value="${t}">`).join('')}</datalist></label></div>
     <div class="soloStock" ${K === 'En stock' ? '' : 'hidden'}><h3 style="margin:16px 0 0;font-size:15px">Costos</h3>
       <div class="two"><label class="field">Precio de compra<input name="costoU" class="x" inputmode="numeric" data-fmt="1" value="${fmtIn(p.costoU)}"></label><label class="field">Impuesto<input name="impuesto" class="x" inputmode="numeric" data-fmt="1" value="${fmtIn(p.impuesto)}"></label></div>
-      <div class="two"><label class="field">Envío<input name="envio" class="x" inputmode="numeric" data-fmt="1" value="${fmtIn(p.envio)}"></label><label class="field">Guía o transportadora<input name="guia" value="${esc(p.guia || '')}" placeholder="Coordinadora USA"></label></div>
+      <div class="two"><label class="field">Envío<input name="envio" class="x" inputmode="numeric" data-fmt="1" value="${fmtIn(p.envio)}"></label><label class="field">Número de guía<input name="guia" value="${esc(p.guia || '')}" placeholder="7500123456"></label></div>
+      <label class="field">Transportadora<input name="transportadora" value="${esc(p.transportadora || '')}" placeholder="Escribe o elige una"></label><div class="chips" style="margin-top:6px">${TRANSP.map((t) => `<button type="button" data-act="pTransp" data-v="${t}" class="${norm(p.transportadora || '') === norm(t) ? 'on' : ''}">${t}</button>`).join('')}<span class="hint" style="align-self:center;margin:0">Sugeridas</span></div>
       <label class="field">Empaque<input name="empaque" class="x" inputmode="numeric" data-fmt="1" value="${fmtIn(p.empaque ?? EMPAQUE)}"></label></div>
     <div class="two"><label class="field soloGeneral" ${K === 'En stock' ? 'hidden' : ''}>Costo total<input name="costo" class="x" inputmode="numeric" data-fmt="1" value="${fmtIn(p.costo)}"></label><label class="field">Precio de venta<input name="precio" class="x" inputmode="numeric" data-fmt="1" value="${fmtIn(p.precio)}"></label></div>
     <div class="note" id="margen"></div>
@@ -999,6 +1045,7 @@ function mProducto(id) {
     <label class="field">Descripción<textarea name="descripcion" maxlength="800" placeholder="Material, para qué sirve, detalles que le sirvan al cliente">${esc(p.descripcion || '')}</textarea><span class="hint">La ve el cliente en el catálogo.</span></label>
     <label class="field">Observaciones internas<textarea name="obs" maxlength="500" placeholder="Notas solo para ustedes: proveedor, defectos, a quién se le apartó…">${esc(p.obs || '')}</textarea><span class="hint">Solo la ven ustedes en el panel. Nunca sale en el catálogo.</span></label>
     <label class="field">Fecha de ingreso<input type="date" name="creado" value="${isoDay(p.creado || new Date().toISOString())}" max="${isoDay()}"><span class="hint">Por defecto es hoy. Cámbiala si el producto entró antes.</span></label>
+    <label class="soloStock" ${K === 'En stock' ? '' : 'hidden'} style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:700"><input type="checkbox" name="enGeneral" ${p.enGeneral ? 'checked' : ''} style="width:22px;height:22px;flex:none"> <span>Mostrar también en el catálogo general<br><span class="hint" style="font-weight:400">Es el mismo producto: si lo editas, cambia en los dos. Cuando se agote en stock, en el general sigue como "por encargo".</span></span></label>
     <label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-weight:700"><input type="checkbox" name="visible" ${p.visible ? 'checked' : ''} style="width:22px;height:22px"> Publicar en el catálogo para clientes</label>
     <p class="err" role="alert"></p><button class="btn solid" style="width:100%;margin-top:14px">${id ? 'Guardar cambios' : 'Agregar al catálogo'}</button></form>`);
   margen();
@@ -1061,10 +1108,11 @@ function mVerProd(id) {
       <div class="galMain" id="galMain">${fs.length ? fs.map((f, i) => `<img src="${esc(f.url)}" alt="${esc(`${p.tipo} ${p.ref}, foto ${i + 1}`)}" ${i ? 'hidden' : ''} draggable="false">`).join('') : '<img class="mono" src="logo/mono-azul.png" alt="">'}
         ${fs.length > 1 ? '<button class="galBtn l" data-act="galPrev" aria-label="Foto anterior">‹</button><button class="galBtn r" data-act="galNext" aria-label="Foto siguiente">›</button>' : ''}${disponible(p) ? '' : '<span class="soldout">Agotado</span>'}</div>
       ${fs.length > 1 ? `<div class="galThumbs">${fs.map((f, i) => `<button class="${i ? '' : 'on'}" data-act="galGo" data-v="${i}" aria-label="Ver foto ${i + 1}">${fotoImg(f, '')}</button>`).join('')}</div>` : ''}</div>
-    <div style="font-size:13px;font-weight:700;color:var(--link);margin-top:14px">${esc(p.marca)}${p.categoria ? ', ' + esc(p.categoria) : ''}${paraDe(p) ? ', ' + esc(paraDe(p)) : ''}${catDe(p) === 'general' ? ', por encargo' : ''}</div>
+    <div style="font-size:13px;font-weight:700;color:var(--link);margin-top:14px">${esc(p.marca)}${p.categoria ? ', ' + esc(p.categoria) : ''}${paraDe(p) ? ', ' + esc(paraDe(p)) : ''}${catDe(p) === 'general' || (ui.tK === 'general' && p.stock <= 0) ? ', por encargo' : ''}</div>
     <div class="x" style="font-size:28px;margin-top:4px">${money(p.precio)}</div>
     ${p.descripcion ? `<p style="line-height:1.55;margin:10px 0 0">${esc(p.descripcion)}</p>` : ''}
     ${p.colores ? `<p style="margin:10px 0 0"><b>Colores:</b> ${esc(p.colores)}</p>` : ''}
+    ${p.tallasUS ? `<p style="margin:6px 0 0"><b>Tallas Estados Unidos:</b> ${esc(p.tallasUS)}</p>` : ''}
     ${tallas.length ? `<div class="field">Talla<div class="chips" id="tallasPick">${tallas.map((x) => `<button type="button" data-act="pickTalla" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div><span class="hint">Si no estás seguro, elígela después en tu pedido.</span></div>` : ''}
     ${disponible(p) ? `<button class="btn solid" id="addFromDetail" style="width:100%;margin-top:16px" data-act="addCart" data-id="${p.id}" data-talla="">Agregar al pedido</button>` : '<p class="note">Este producto está agotado. Escríbenos y te contamos si llega pronto.</p>'}
     <p style="font-size:13px;color:var(--mut)">${catDe(p) === 'general' ? 'Por encargo: te confirmamos el tiempo de entrega por WhatsApp.' : 'Te confirmamos la entrega por WhatsApp.'}</p>`);
@@ -1144,7 +1192,7 @@ async function exportXlsx() {
   const d = reporte(), H = (a) => a.map((v) => ({ v, s: 1 })), M = (v) => ({ v: Math.round(v), s: 2 }), P = (v) => ({ v: isFinite(v) ? v : 0, s: 3 });
   const title = `Reporte ${db.ajustes.nombre}: ${fdateS(d.a.toISOString())} a ${fdateS(d.b.toISOString())}${ui.r.marca !== 'Todas' ? `, marca ${ui.r.marca}` : ''}`;
   const per = d.per;
-  const r1 = [[{ v: title, s: 4 }], [], H(['Indicador', 'Valor']), ['Vendido', M(d.V)], ['Costo', M(d.C)], ['Ganancia', M(d.U)], ['% ganancia', P(d.V ? d.U / d.V : 0)], ['Gastos', M(d.G)], ['Ganancia menos gastos', M(d.U - d.G)], ['Cobrado', M(d.cobrado)], ['Prendas vendidas', d.lineas.length], [],
+  const r1 = [[{ v: title, s: 4 }], [], H(['Indicador', 'Valor']), ['Vendido', M(d.V)], ['Costo', M(d.C)], ['Ganancia', M(d.U)], ['% ganancia', P(d.V ? d.U / d.V : 0)], ['Gastos del negocio (sin empaques)', M(d.G)], ['Empaques apartados en ventas', M(d.E.entra)], ['Gastado en empaques', M(d.E.sale)], ['Diferencia de empaques', M(d.E.saldo)], ['Ganancia menos gastos', M(d.U - d.G)], ['Cobrado', M(d.cobrado)], ['Prendas vendidas', d.lineas.length], [],
     H([d.byMonth ? 'Mes' : 'Día', 'Vendido', 'Costo', 'Ganancia', '% ganancia', 'Cobrado', 'Gastos'])];
   const start = r1.length + 1;
   per.forEach((p) => r1.push([p.label, M(p.ventas), M(p.costo), M(p.util), P(p.ventas ? p.util / p.ventas : 0), M(p.cobrado), M(p.gastos)]));
@@ -1157,8 +1205,8 @@ async function exportXlsx() {
     { name: 'Productos', rows: [[{ v: 'Productos vendidos en el periodo', s: 4 }], H(['Producto', 'Prendas', 'Vendido', 'Costo', 'Ganancia', '% ganancia', 'Parte de la ganancia']), ...d.porProducto.map((o) => [o.g, o.n, M(o.ventas), M(o.costo), M(o.util), P(o.ventas ? o.util / o.ventas : 0), P(d.U ? o.util / d.U : 0)])], w: [44, 10, 16, 16, 16, 14, 18],
       charts: d.porProducto.length ? [{ cat: `Productos!$A$3:$A$${Math.min(d.porProducto.length, 15) + 2}`, series: [{ name: 'Productos!$B$2', ref: `Productos!$B$3:$B$${Math.min(d.porProducto.length, 15) + 2}`, color: '0086FF' }], title: 'Unidades vendidas por producto', at: { c1: 8, r1: 1, c2: 18, r2: 24 } }] : [] },
     anualSheet(),
-    { name: 'Ventas', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Tipo', 'Referencia', 'Código', 'Género', 'Talla COL', 'Talla USA', 'Color', 'Costo unitario', 'Impuesto', 'Envío', 'Empaque', 'Costo total', 'Precio con 25 %', 'Precio de venta', 'Ganancia', '% ganancia', 'Pedido proveedor', 'Guía', 'Entrega']),
-      ...d.lineas.map(({ v, i, c }) => [fdateS(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(i.envio), M(i.empaque), M(c), M(minPrice(c)), M(i.precio), M(i.precio - c), P(i.precio ? (i.precio - c) / i.precio : 0), i.pedido, i.guia, v.entrega])], w: [12, 10, 26, 10, 18, 26, 10, 10, 10, 12, 14, 12, 12, 12, 14, 14, 14, 14, 12, 22, 18, 12, 12] },
+    { name: 'Ventas', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Tipo', 'Referencia', 'Código', 'Género', 'Talla COL', 'Talla USA', 'Color', 'Costo unitario', 'Impuesto', 'Envío', 'Empaque', 'Costo total', 'Precio con 25 %', 'Precio de venta', 'Ganancia', '% ganancia', 'Pedido proveedor', 'Guía', 'Transportadora', 'Entrega']),
+      ...d.lineas.map(({ v, i, c }) => [fdateS(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(i.envio), M(i.empaque), M(c), M(minPrice(c)), M(i.precio), M(i.precio - c), P(i.precio ? (i.precio - c) / i.precio : 0), i.pedido, i.guia, transpDe(i), v.entrega])], w: [12, 10, 26, 10, 18, 26, 10, 10, 10, 12, 14, 12, 12, 12, 14, 14, 14, 14, 12, 22, 18, 12, 12] },
     { name: 'Abonos', rows: [H(['Fecha', 'Referencia', 'Código cliente', 'Cliente', 'Valor transacción', 'Otros conceptos', 'Abono', 'Medio', 'Entidad', 'Comprobante', 'Observación']), ...d.pagos.map((p) => [fdateS(p.fecha), p.ref, cli(p.clienteId)?.codigo || '', cli(p.clienteId)?.nombre || '', M(p.total), M(p.descuento), M(abono(p)), p.medio, p.entidad, p.comp, p.obs])], w: [12, 14, 12, 26, 16, 16, 14, 14, 12, 16, 30] },
     { name: 'Gastos', rows: [H(['Fecha', 'Concepto', 'Categoría', 'Valor', 'Medio', 'Observación']), ...d.gastos.map((g) => [fdateS(g.fecha), g.concepto, g.categoria, M(g.monto), g.medio, g.obs])], w: [12, 30, 14, 14, 14, 30] },
     { name: 'Cartera', rows: [H(['Código', 'Cliente', 'Teléfono', 'Empresa', 'Ciudad', 'Comprado', 'Abonado', 'Debe', 'Último pago', 'Días sin pagar', 'Estado']), ...d.cartera.map((x) => [x.c.codigo, x.c.nombre, x.c.telefono, x.c.unidad, x.c.ciudad, M(x.cu.comprado), M(x.cu.pagado), M(x.cu.saldo), x.cu.ultimoPago ? fdateS(x.cu.ultimoPago) : 'Nunca', x.m.dias, x.m.label])], w: [12, 26, 14, 14, 16, 14, 14, 14, 12, 14, 18] },
@@ -1195,6 +1243,19 @@ async function armarXlsx(sheets) {
 }
 
 
+/** Excel de cartera: el grupo que se está viendo (o los cobrados) con código, nombre, celular y saldo. */
+async function exportCartera(F) {
+  await loadLib(LIBS.zip, () => window.JSZip);
+  const nombres = { todos: 'Todos con saldo', verde: 'Al día', amarillo: '1 mes', naranja: '2 meses', rojo: '3 meses o más', paz: 'Paz y salvo', cobrados: 'Cobrados' };
+  const xs = db.clientes.map((c) => { const cu = cuenta(c.id); return { c, cu, m: mora(c.id, cu) }; })
+    .filter((x) => (F === 'cobrados' ? !!x.c.cobrado : F === 'todos' ? x.cu.saldo > 0 : F === 'paz' ? x.m.nivel === 'paz' : x.m.nivel === F))
+    .sort((a, b) => b.cu.saldo - a.cu.saldo);
+  const H = (a) => a.map((v) => ({ v, s: 1 })), M = (v) => ({ v: Math.round(+v || 0), s: 2 });
+  const total = xs.reduce((a, x) => a + x.cu.saldo, 0);
+  const rows = [[{ v: `Cartera: ${nombres[F] || F}`, s: 4 }], [`${xs.length} clientes · corte ${fdateL(new Date().toISOString())}`], [], H(['Código', 'Nombre', 'Celular', 'Saldo que debe']), ...xs.map((x) => [x.c.codigo, x.c.nombre, x.c.telefono, M(x.cu.saldo)]), [], [{ v: 'Total', s: 1 }, '', '', { v: total, s: 3 }]];
+  const blob = await armarXlsx([{ name: (nombres[F] || 'Cartera').slice(0, 30), rows, w: [12, 32, 16, 18] }]);
+  return saveFile(`Cartera ${nombres[F] || F} ${isoDay()}.xlsx`, blob);
+}
 /** Copia de seguridad: todos los datos, incluidos anulados e historial, en un solo Excel. */
 async function exportBackup() {
   await loadLib(LIBS.zip, () => window.JSZip);
@@ -1205,7 +1266,7 @@ async function exportBackup() {
     { name: 'Info', rows: [[{ v: `Copia de seguridad de ${db.ajustes.nombre}`, s: 4 }], [], H(['Dato', 'Valor']), ['Fecha de la copia', `${fdateL(ahora.toISOString())} ${ahora.toTimeString().slice(0, 5)}`], ['Clientes', db.clientes.length], ['Ventas', db.ventas.length], ['Abonos', db.pagos.length], ['Gastos', db.gastos.length], ['Productos', db.productos.length], ['Pedidos del catálogo', db.pedidos.length]], w: [26, 40] },
     { name: 'Clientes', rows: [H(['Código', 'Nombre', 'Teléfono', 'Cédula', 'Ciudad', 'Dirección', 'Empresa', 'Origen', 'Referido por', 'Cliente desde', 'Observaciones']), ...db.clientes.map((c) => [c.codigo, c.nombre, c.telefono, c.cedula, c.ciudad, c.direccion || '', c.unidad, c.origen, c.ref, F(c.creado), c.obs])], w: [10, 26, 13, 13, 14, 26, 18, 14, 18, 12, 30] },
     { name: 'Ventas', rows: [H(['Fecha', 'Venta', 'Código cliente', 'Cliente', 'Productos', 'Total', 'Costo', 'Ganancia', 'Abonos acordados', 'Entrega', 'Nota', 'Estado']), ...db.ventas.map((v) => [F(v.fecha), v.numero, cli(v.clienteId)?.codigo || '', cli(v.clienteId)?.nombre || '', v.items.length, M(tot(v)), M(cost(v)), M(tot(v) - cost(v)), v.cuotas, v.entrega, v.nota, an(v)])], w: [11, 9, 12, 24, 10, 13, 13, 13, 10, 11, 26, 26] },
-    { name: 'Productos vendidos', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Orden de compra', 'Tipo', 'Referencia', 'Código', 'Para', 'Talla COL', 'Talla USA', 'Color', 'Precio compra', 'Impuesto', 'Envío', 'Guía', 'Empaque', 'Costo total', 'Precio venta']), ...db.ventas.flatMap((v) => v.items.map((i) => [F(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.pedido, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(i.envio), i.guia, M(i.empaque), M(costoItem(i)), M(i.precio)]))], w: [11, 9, 22, 10, 18, 14, 20, 12, 8, 8, 8, 10, 12, 11, 11, 16, 10, 12, 12] },
+    { name: 'Productos vendidos', rows: [H(['Fecha', 'Venta', 'Cliente', 'Marca', 'Orden de compra', 'Tipo', 'Referencia', 'Código', 'Para', 'Talla COL', 'Talla USA', 'Color', 'Precio compra', 'Impuesto', 'Envío', 'Guía', 'Transportadora', 'Empaque', 'Costo total', 'Precio venta']), ...db.ventas.flatMap((v) => v.items.map((i) => [F(v.fecha), v.numero, cli(v.clienteId)?.nombre || '', i.marca, i.pedido, i.tipo, i.ref, i.codigo || '', i.genero || '', i.talla, i.tallaUS || '', i.color, M(i.costoU), M(i.impuesto), M(i.envio), i.guia, transpDe(i), M(i.empaque), M(costoItem(i)), M(i.precio)]))], w: [11, 9, 22, 10, 18, 14, 20, 12, 8, 8, 8, 10, 12, 11, 11, 16, 10, 12, 12] },
     { name: 'Abonos', rows: [H(['Fecha', 'Referencia', 'Código cliente', 'Cliente', 'Venta', 'Valor transacción', 'Otros conceptos', 'Abono', 'Medio', 'Entidad', 'Comprobante', 'Observación', 'Estado']), ...db.pagos.map((p) => [F(p.fecha), p.ref, cli(p.clienteId)?.codigo || '', cli(p.clienteId)?.nombre || '', db.ventas.find((v) => v.id === p.ventaId)?.numero || '', M(p.total), M(p.descuento), M(abono(p)), p.medio, p.entidad, p.comp, p.obs, an(p)])], w: [11, 12, 12, 24, 9, 14, 12, 13, 12, 12, 16, 24, 24] },
     { name: 'Gastos', rows: [H(['Fecha', 'Concepto', 'Categoría', 'Valor', 'Medio', 'Observación', 'Estado']), ...db.gastos.map((g) => [F(g.fecha), g.concepto, g.categoria, M(g.monto), g.medio, g.obs, an(g)])], w: [11, 28, 14, 13, 16, 26, 24] },
     { name: 'Productos', rows: [H(['Catálogo', 'Ingreso', 'Marca', 'Categoría', 'Para', 'Tipo', 'Referencia', 'Código', 'Orden de compra', 'Tallas', 'Colores', 'Unidades', 'Costo', 'Impuesto', 'Envío', 'Precio venta', 'Publicado', 'Observaciones']), ...db.productos.map((p) => [catDe(p) === 'general' ? 'General' : 'Stock', F(p.creado), p.marca, p.categoria, paraDe(p), p.tipo, p.ref, p.codigo || '', p.pedido || '', p.tallas, p.colores, catDe(p) === 'stock' ? p.stock : '', M(p.costo), M(p.impuesto), M(p.envio), M(p.precio), p.visible ? 'Sí' : 'No', p.obs || ''])], w: [9, 11, 10, 12, 8, 14, 20, 12, 16, 14, 14, 9, 12, 11, 11, 12, 9, 28] },
@@ -1231,7 +1292,7 @@ const atStyle = { headStyles: { fillColor: [6, 42, 79], textColor: 255, fontStyl
 async function exportPdf() {
   const d = reporte(), doc = await pdfDoc(), W = doc.internal.pageSize.getWidth();
   await pdfHeader(doc, 'Reporte de ventas', `${fdateS(d.a.toISOString())} a ${fdateS(d.b.toISOString())}${ui.r.marca !== 'Todas' ? ', ' + ui.r.marca : ''}`);
-  const k = [['Vendido', money(d.V)], ['Ganancia', money(d.U)], ['% ganancia', pct(d.V ? d.U / d.V : 0)], ['Gastos', money(d.G)], ['Cobrado', money(d.cobrado)], ['Prendas', String(d.lineas.length)]];
+  const k = [['Vendido', money(d.V)], ['Ganancia', money(d.U)], ['% ganancia', pct(d.V ? d.U / d.V : 0)], ['Gastos del negocio', money(d.G)], ['Empaques: apartado / gastado', `${money(d.E.entra)} / ${money(d.E.sale)}`], ['Cobrado', money(d.cobrado)], ['Prendas', String(d.lineas.length)]];
   k.forEach(([l, v], i) => { const x = 36 + (i % 3) * ((W - 72) / 3), y = 126 + Math.floor(i / 3) * 44; doc.setFontSize(9); doc.setTextColor(74, 93, 115); doc.text(l, x, y); doc.setFontSize(15); doc.setFont('helvetica', 'bold'); doc.setTextColor(6, 42, 79); doc.text(v, x, y + 18); doc.setFont('helvetica', 'normal'); });
   // gráfica de barras
   const cx = 36, cy = 230, cw = W - 72, ch = 150, per = d.per, mx = Math.max(...per.map((p) => p.ventas), 1), bw = cw / Math.max(per.length, 1);
@@ -1355,6 +1416,8 @@ document.addEventListener('click', async (e) => {
     case 'ventaPara': draft = newDraft(); draft.clienteId = t.dataset.c; break;
     case 'editVenta': { const v = db.ventas.find((x) => x.id === id); if (!v || v.anulado) break; draft = { ...newDraft(), editId: v.id, clienteId: v.clienteId, fecha: isoDay(v.fecha), vendedor: v.vendedor || '', items: v.items.map((i) => item({ ...i })), cuotas: v.cuotas, entrega: v.entrega === 'Pedido' ? 'En camino' : v.entrega, nota: v.nota || '' }; go('nueva'); break; }
     case 'itMarca': D.items[+t.dataset.i].marca = v; render(); break;
+    case 'pTransp': { const f = $('#fProd'); f.transportadora.value = norm(f.transportadora.value) === norm(v) ? '' : v; t.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t && !!f.transportadora.value)); break; }
+    case 'itTransp': { const it = D.items[+t.dataset.i]; it.transportadora = norm(it.transportadora) === norm(v) ? '' : v; render(); break; }
     case 'itGen': { const it = D.items[+t.dataset.i]; it.genero = v; if (pnum(it.talla) !== null) it.tallaUS = toUs(v, it.talla) || it.tallaUS; render(); break; }
     case 'tallas': mTallas(v); break;
     case 'clearCli': D.clienteId = ''; D.cq = ''; render(); setTimeout(() => $('[data-in="d.cq"]')?.focus(), 30); break;
@@ -1366,7 +1429,7 @@ document.addEventListener('click', async (e) => {
     case 'delItem': D.items.splice(+t.dataset.i, 1); render(); break;
     case 'usar25': { const it = D.items[+t.dataset.i]; it.precio = minPrice(costoItem(it)); render(); break; }
     case 'fromStock': mPickStock(); break;
-    case 'pick': { const p = db.productos.find((x) => x.id === id); const blank = D.items.length === 1 && !D.items[0].tipo && !D.items[0].precio; const it = item({ pid: p.id, marca: p.marca, tipo: p.tipo, ref: p.ref, color: p.colores.split(',')[0]?.trim() || '', precio: p.precio, ...(p.costoU || p.pedido ? { pedido: p.pedido || '', codigo: p.codigo || '', genero: p.genero || 'Hombre', costoU: +p.costoU || 0, impuesto: +p.impuesto || 0, envio: +p.envio || 0, guia: p.guia || '', empaque: +p.empaque || 0 } : { costoU: p.costo, empaque: 0 }) }); if (blank) D.items[0] = it; else D.items.push(it); closeModal(); render(); break; }
+    case 'pick': { const p = db.productos.find((x) => x.id === id); const blank = D.items.length === 1 && !D.items[0].tipo && !D.items[0].precio; const it = item({ pid: p.id, marca: p.marca, tipo: p.tipo, ref: p.ref, color: p.colores.split(',')[0]?.trim() || '', precio: p.precio, ...(p.costoU || p.pedido ? { pedido: p.pedido || '', codigo: p.codigo || '', genero: p.genero || 'Hombre', costoU: +p.costoU || 0, impuesto: +p.impuesto || 0, envio: +p.envio || 0, guia: p.guia || '', transportadora: p.transportadora || '', empaque: +p.empaque || 0 } : { costoU: p.costo, empaque: 0 }), ...(splitT(p.tallas).length === 1 ? { talla: splitT(p.tallas)[0], tallaUS: splitT(p.tallasUS)[0] || '' } : {}) }); if (blank) D.items[0] = it; else D.items.push(it); closeModal(); render(); break; }
     case 'cuotas': D.cuotas = +v; render(); break;
     case 'dset': D[t.dataset.k] = v; render(); break;
     case 'guardarVenta': {
@@ -1425,6 +1488,11 @@ document.addEventListener('click', async (e) => {
     case 'xlsx': case 'pdf': { t.disabled = true; const old = t.textContent; t.textContent = 'Preparando…'; try { await (a === 'xlsx' ? exportXlsx() : exportPdf()); } catch { toast('No se pudo preparar el archivo. Revisa la conexión e intenta de nuevo.'); } t.disabled = false; t.textContent = old; break; }
     case 'png': case 'pdfCliente': { t.disabled = true; try { await (a === 'png' ? exportPng(id) : exportPdfCliente(id)); } catch { toast('No se pudo preparar el archivo.'); } t.disabled = false; break; }
     case 'backup': t.disabled = true; t.textContent = 'Preparando…'; try { await exportBackup(); toast('Copia de seguridad descargada'); } catch { toast('No se pudo preparar la copia.'); } render(); break;
+    case 'cobro': { const c = cli(id); if (!c) break; const antes = c.cobrado; c.cobrado = c.cobrado ? '' : new Date().toISOString(); render(); try { await put('clientes', c); } catch { c.cobrado = antes; render(); } break; }
+    case 'cobroReset': modal('Reiniciar cobros', `<p style="margin-top:0">Se quitará la marca "Cobrado" a ${db.clientes.filter((c) => c.cobrado).length} clientes para empezar otra ronda. No cambia saldos ni abonos.</p><div class="btns"><button class="btn solid" data-act="cobroReset2">Reiniciar</button><button class="btn" data-act="close">Cancelar</button></div>`); break;
+    case 'cobroReset2': { t.disabled = true; const cs = db.clientes.filter((c) => c.cobrado); try { if (MODE === 'server') await api('guardar.php', { tabla: 'cobros_reset', reg: {} }); cs.forEach((c) => { c.cobrado = ''; }); save(); log('Cobros reiniciados', `${cs.length} clientes`); closeModal(); toast('Cobros reiniciados'); render(); } catch (er) { toast(er.message); t.disabled = false; } break; }
+    case 'xlsCartera': case 'xlsCobrados': t.disabled = true; try { await exportCartera(a === 'xlsCobrados' ? 'cobrados' : v); } catch { toast('No se pudo preparar el Excel.'); } t.disabled = false; break;
+    case 'notaDel': { const n = (db.notas || []).find((x) => x.id === id); if (!n) break; db.notas = db.notas.filter((x) => x !== n); render(); try { if (MODE === 'server') await api('guardar.php', { tabla: 'notas', reg: { id, borrar: true } }); else save(); } catch { db.notas.unshift(n); render(); } break; }
     case 'verPng': t.disabled = true; try { await verPng(id); } catch { toast('No se pudo preparar la imagen.'); } t.disabled = false; break;
     case 'sharePng': if (pngShare) { try { await navigator.share({ files: [pngShare], title: 'Estado de cuenta' }); } catch {} } break;
     case 'copyCliente': try { await navigator.clipboard.writeText(resumenCliente(id)); toast('Resumen copiado. Pégalo en WhatsApp.'); } catch { modal('Resumen', `<pre style="white-space:pre-wrap;font:14px/1.5 Archivo,sans-serif;background:var(--bg);padding:12px;border-radius:6px">${esc(resumenCliente(id))}</pre>`); } break;
@@ -1435,6 +1503,7 @@ document.addEventListener('input', (e) => {
   if (el.id === 'pickQ') return pickList(el.value);
   if (el.id === 'pcq') { $('#pcList').innerHTML = cliResults(el.value, 'pcPick'); return; }
   if (el.dataset.fmt) { const n = num(el.value); el.value = n ? n.toLocaleString('es-CO') : ''; }
+  if (el.closest('#fProd') && (el.name === 'tallas' || el.name === 'tallasUS')) { const f = el.form, g = chipVal('pgen'), otro = el.name === 'tallas' ? f.tallasUS : f.tallas; if (!otro.value.trim() || otro.dataset.auto === '1') { const r = el.name === 'tallas' ? convLista(g, el.value, toUs) : convLista(g, el.value, toCol); otro.value = r; otro.dataset.auto = r ? '1' : ''; } el.dataset.auto = ''; return; }
   if (el.closest('#fProd') && ['costo', 'precio', 'costoU', 'impuesto', 'envio', 'empaque'].includes(el.name)) return margen();
   if (el.closest('#fPago') && ['t', 'd'].includes(el.name)) { const f = el.form; $('#abonoCalc').textContent = `Abona a la deuda: ${money(Math.max(0, num(f.t.value) - num(f.d.value)))}`; return; }
   if (el.dataset.aj) return;
@@ -1576,9 +1645,10 @@ document.addEventListener('submit', async (e) => {
   }
   if (f.id === 'fProd') {
     const general = chipVal('pcats') === 'Catálogo general';
-    const compra = general ? { pedido: '', codigo: '', genero: chipVal('pgen'), costoU: 0, impuesto: 0, envio: 0, guia: '', empaque: 0 } : { pedido: f.pedido.value.trim(), codigo: f.codigo.value.trim(), genero: chipVal('pgen'), costoU: num(f.costoU.value), impuesto: num(f.impuesto.value), envio: num(f.envio.value), guia: f.guia.value.trim(), empaque: num(f.empaque.value) };
-    const data = { catalogo: general ? 'general' : 'stock', ...compra, obs: f.obs.value.trim(), creado: fromDay(f.creado.value || isoDay(), '12:00'), marca: chipVal('marcas'), categoria: chipVal('cats'), tipo: f.tipo.value.trim(), ref: f.ref.value.trim(), descripcion: f.descripcion.value.trim(), costo: general ? num(f.costo.value) : compra.costoU + compra.impuesto + compra.envio + compra.empaque, precio: num(f.precio.value), tallas: f.tallas.value.trim(), colores: f.colores.value.trim(), stock: general ? 0 : num(f.stock.value), visible: f.visible.checked, fotos: fdraft.map((x) => ({ ...x })), foto: fdraft[0]?.url || '' };
+    const compra = general ? { pedido: '', codigo: '', genero: chipVal('pgen'), costoU: 0, impuesto: 0, envio: 0, guia: '', empaque: 0 } : { pedido: f.pedido.value.trim(), codigo: f.codigo.value.trim(), transportadora: f.transportadora.value.trim(), genero: chipVal('pgen'), costoU: num(f.costoU.value), impuesto: num(f.impuesto.value), envio: num(f.envio.value), guia: f.guia.value.trim(), empaque: num(f.empaque.value) };
+    const data = { catalogo: general ? 'general' : 'stock', ...compra, tallasUS: f.tallasUS.value.trim(), enGeneral: !general && f.enGeneral.checked, obs: f.obs.value.trim(), creado: fromDay(f.creado.value || isoDay(), '12:00'), marca: chipVal('marcas'), categoria: chipVal('cats'), tipo: f.tipo.value.trim(), ref: f.ref.value.trim(), descripcion: f.descripcion.value.trim(), costo: general ? num(f.costo.value) : compra.costoU + compra.impuesto + compra.envio + compra.empaque, precio: num(f.precio.value), tallas: f.tallas.value.trim(), colores: f.colores.value.trim(), stock: general ? 0 : num(f.stock.value), visible: f.visible.checked, fotos: fdraft.map((x) => ({ ...x })), foto: fdraft[0]?.url || '' };
     if (!data.tipo || !data.ref) return mErr('Escribe el tipo y la referencia.');
+    if (!general && !data.pedido) { f.pedido.focus(); return mErr('Falta el N.º de orden de compra. Es obligatorio para guardar en stock.'); }
     if (!data.precio) return mErr('Escribe el precio de venta.');
     busy(true);
     try {
@@ -1587,6 +1657,13 @@ document.addEventListener('submit', async (e) => {
       ui.pcat = data.catalogo; closeModal(); render();
     } catch (er) { busy(false); mErr(er.message); }
     return;
+  }
+  if (f.id === 'fNota') {
+    const tx = f.t.value.trim().replace(/\s+/g, ' '); if (!tx) return f.t.focus();
+    const n = { id: uid(), texto: tx.slice(0, 200), creado: new Date().toISOString() };
+    db.notas = [n, ...(db.notas || [])]; f.t.value = ''; render();
+    try { if (MODE === 'server') { const r = await api('guardar.php', { tabla: 'notas', reg: n }); if (r.reg) Object.assign(n, r.reg); } else save(); } catch (er) { db.notas = db.notas.filter((x) => x !== n); render(); toast(er.message); }
+    setTimeout(() => $('#fNota input')?.focus(), 30); return;
   }
   if (f.id === 'fCats') {
     const filas = [...f.querySelectorAll('[data-cat]')].map((i) => ({ orig: i.dataset.orig, nuevo: i.value.trim().replace(/\s+/g, ' ') }));

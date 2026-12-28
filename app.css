@@ -246,3 +246,29 @@ td.r,th.r{text-align:right}
 .filtros[open]{padding-bottom:12px}
 .aviso{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:8px;background:light-dark(#FFF1E6,#3A1E0A);box-shadow:inset 0 0 0 2px #C24A00;color:var(--ink);text-decoration:none}
 .aviso-n{flex:none;width:44px;height:44px;border-radius:50%;background:#C24A00;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px}
+/* Cartera: control de cobros */
+.cobros{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.cobros .seg{max-width:460px;flex:1 1 320px}
+.cobros-acc{display:flex;flex-wrap:wrap;gap:8px}
+.krow{padding:0;gap:0}
+.krow .klink{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:14px 12px 14px 16px;color:inherit;text-decoration:none}
+.panel.g2>.krow:first-child,.panel>.krow:first-child{border-top:0}
+.cobro{flex:none;margin-right:12px;min-height:34px;padding:0 12px;border-radius:17px;border:1.5px solid var(--line);background:var(--card);color:var(--mut);font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+.cobro.on{background:#0A7D50;border-color:#0A7D50;color:#fff}
+/* Inicio: recordatorios */
+.notas{border:2px solid var(--line);border-radius:8px;background:var(--card);padding:10px 14px}
+.notas-h{display:flex;align-items:center;gap:8px;font-size:15px}
+.notas ul{list-style:none;margin:6px 0 0;padding:0}
+.notas li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1.5px dashed var(--dash);font-size:15px;line-height:1.35}
+.notas li:first-child{border-top:0}
+.nota-x{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line);background:none;color:var(--mut);cursor:pointer;font-size:13px}
+.nota-x:hover{color:var(--debt);border-color:var(--debt)}
+.nota-add{display:flex;gap:8px;margin-top:8px}
+.nota-add input{flex:1;min-width:0;min-height:40px;border:2px solid var(--line);border-radius:6px;padding:0 10px;background:var(--bg);color:var(--ink);font:inherit}
+/* Cuenta de empaques */
+.empq{border:2px solid var(--line);border-radius:8px;background:var(--card);padding:12px 14px;margin-top:16px}
+.empq-h{display:flex;flex-direction:column;gap:2px}
+.empq-n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.empq-n small{display:block;font-size:12px;color:var(--mut)}
+.empq-n b{font-size:18px}
+@media(max-width:520px){.empq-n b{font-size:16px}.krow .klink{padding-right:6px}.cobro{margin-right:8px;padding:0 10px}}

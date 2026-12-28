@@ -40,11 +40,12 @@ try {
             // Fecha de registro elegida en el panel (no puede ser futura).
             $creado = dt_in((string)($reg['creado'] ?? ''));
             if ($creado && $creado > gmdate('Y-m-d H:i:s', time() + 86400)) $creado = null;
+            $cobrado = dt_in((string)($reg['cobrado'] ?? '')); // marca del tablero de cobros (vacía = sin cobrar)
             $f = [$nombre, $tel, substr(preg_replace('/\D/', '', (string)($reg['cedula'] ?? '')), 0, 20), str_f($reg, 'ciudad', 80), str_f($reg, 'unidad', 80), str_f($reg, 'direccion', 150), one_of((string)($reg['origen'] ?? ''), ORIGENES, 'Otro'), str_f($reg, 'ref', 150), str_f($reg, 'obs', 2000)];
             if (existe('clientes', $id)) {
-                $pdo->prepare('UPDATE clientes SET nombre=?, telefono=?, cedula=?, ciudad=?, unidad=?, direccion=?, origen=?, ref=?, obs=?, creado=COALESCE(?, creado) WHERE id=?')->execute([...$f, $creado, $id]);
+                $pdo->prepare('UPDATE clientes SET nombre=?, telefono=?, cedula=?, ciudad=?, unidad=?, direccion=?, origen=?, ref=?, obs=?, creado=COALESCE(?, creado), cobrado=? WHERE id=?')->execute([...$f, $creado, $cobrado, $id]);
             } else {
-                $pdo->prepare('INSERT INTO clientes (nombre, telefono, cedula, ciudad, unidad, direccion, origen, ref, obs, id, codigo, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, UTC_TIMESTAMP()))')->execute([...$f, $id, next_code('cliente', 'CLI-', 4), $creado]);
+                $pdo->prepare('INSERT INTO clientes (nombre, telefono, cedula, ciudad, unidad, direccion, origen, ref, obs, id, codigo, creado, cobrado) VALUES (?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, UTC_TIMESTAMP()),?)')->execute([...$f, $id, next_code('cliente', 'CLI-', 4), $creado, $cobrado]);
             }
             break;
         }
@@ -55,12 +56,14 @@ try {
             $cat = ($reg['catalogo'] ?? '') === 'general' ? 'general' : 'stock';
             $desc = mb_substr(trim((string)($reg['descripcion'] ?? '')), 0, 800);
             $fj = json_encode($fotos, JSON_UNESCAPED_SLASHES);
+            $eg = ($cat === 'stock' && !empty($reg['enGeneral'])) ? 1 : 0;
+            if ($cat === 'stock' && trim((string)($reg['pedido'] ?? '')) === '') fail('Falta el N.º de orden de compra. Es obligatorio para guardar en stock.');
             $pcreado = dt_in((string)($reg['creado'] ?? ''));
             if ($pcreado && $pcreado > gmdate('Y-m-d H:i:s', time() + 86400)) $pcreado = null;
             $f = [one_of((string)($reg['marca'] ?? ''), MARCAS, 'Otra'), one_of((string)($reg['categoria'] ?? ''), ajustes_get()['categorias'], ''), str_f($reg, 'tipo', 60, true, 'el tipo'), str_f($reg, 'ref', 120, true, 'la referencia'), str_f($reg, 'tallas', 120), str_f($reg, 'colores', 120), int_f($reg, 'costo'), int_f($reg, 'precio'), int_f($reg, 'stock', 0, 100000), empty($reg['visible']) ? 0 : 1, $foto];
             if ($f[7] <= 0) fail('Falta el precio de venta.');
-            if (existe('productos', $id)) $pdo->prepare('UPDATE productos SET marca=?, categoria=?, tipo=?, ref=?, tallas=?, colores=?, costo=?, precio=?, stock=?, visible=?, foto=?, fotos=?, catalogo=?, descripcion=?, detalle=?, creado=COALESCE(?, creado) WHERE id=?')->execute([...$f, $fj, $cat, $desc, detalle_in($reg), $pcreado, $id]);
-            else $pdo->prepare('INSERT INTO productos (marca, categoria, tipo, ref, tallas, colores, costo, precio, stock, visible, foto, fotos, catalogo, descripcion, detalle, id, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, UTC_TIMESTAMP()))')->execute([...$f, $fj, $cat, $desc, detalle_in($reg), $id, $pcreado]);
+            if (existe('productos', $id)) $pdo->prepare('UPDATE productos SET marca=?, categoria=?, tipo=?, ref=?, tallas=?, colores=?, costo=?, precio=?, stock=?, visible=?, foto=?, fotos=?, catalogo=?, descripcion=?, detalle=?, creado=COALESCE(?, creado), en_general=? WHERE id=?')->execute([...$f, $fj, $cat, $desc, detalle_in($reg), $pcreado, $eg, $id]);
+            else $pdo->prepare('INSERT INTO productos (marca, categoria, tipo, ref, tallas, colores, costo, precio, stock, visible, foto, fotos, catalogo, descripcion, detalle, id, creado, en_general) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, UTC_TIMESTAMP()),?)')->execute([...$f, $fj, $cat, $desc, detalle_in($reg), $id, $pcreado, $eg]);
             break;
         }
         case 'ventas': {
@@ -81,14 +84,14 @@ try {
                 $pdo->prepare('INSERT INTO ventas (cliente_id, fecha, vendedor, cuotas, entrega, fecha_entrega, nota, anulado_fecha, anulado_motivo, id, numero) VALUES (?,?,?,?,?,?,?,?,?,?,?)')->execute([...$f, $id, next_code('venta', 'V-', 4)]);
             }
             $pdo->prepare('DELETE FROM venta_items WHERE venta_id = ?')->execute([$id]);
-            $ins = $pdo->prepare('INSERT INTO venta_items (venta_id, orden, producto_id, marca, genero, tipo, ref, codigo, talla, talla_us, color, costo_u, impuesto, envio, empaque, precio, pedido, guia) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+            $ins = $pdo->prepare('INSERT INTO venta_items (venta_id, orden, producto_id, marca, genero, tipo, ref, codigo, talla, talla_us, color, costo_u, impuesto, envio, empaque, precio, pedido, guia, transportadora) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
             foreach (array_values($items) as $k => $it) {
                 if (!is_array($it)) continue;
                 $pid = preg_match('/^[a-zA-Z0-9_-]{1,20}$/', (string)($it['pid'] ?? '')) ? $it['pid'] : null;
                 $precio = int_f($it, 'precio');
                 if ($precio <= 0) fail('Cada producto necesita precio de venta.');
                 if (trim((string)($it['pedido'] ?? '')) === '') fail('Cada producto necesita el número de orden de compra.');
-                $ins->execute([$id, $k, $pid, str_f($it, 'marca', 30), one_of((string)($it['genero'] ?? ''), GENEROS, 'Unisex'), str_f($it, 'tipo', 60), str_f($it, 'ref', 120), str_f($it, 'codigo', 60), str_f($it, 'talla', 20), str_f($it, 'tallaUS', 20), str_f($it, 'color', 60), int_f($it, 'costoU'), int_f($it, 'impuesto'), int_f($it, 'envio'), int_f($it, 'empaque'), $precio, str_f($it, 'pedido', 60), str_f($it, 'guia', 80)]);
+                $ins->execute([$id, $k, $pid, str_f($it, 'marca', 30), one_of((string)($it['genero'] ?? ''), GENEROS, 'Unisex'), str_f($it, 'tipo', 60), str_f($it, 'ref', 120), str_f($it, 'codigo', 60), str_f($it, 'talla', 20), str_f($it, 'tallaUS', 20), str_f($it, 'color', 60), int_f($it, 'costoU'), int_f($it, 'impuesto'), int_f($it, 'envio'), int_f($it, 'empaque'), $precio, str_f($it, 'pedido', 60), str_f($it, 'guia', 80), str_f($it, 'transportadora', 60)]);
             }
             break;
         }
@@ -162,6 +165,22 @@ try {
             $pdo->prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)')->execute(['negocio', json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
             $pdo->commit();
             out(['ok' => true, 'reg' => $a]);
+        }
+        case 'notas': {
+            // Recordatorios de Inicio: se agregan y se quitan cuando quieran.
+            $id = id_f($reg);
+            if (!empty($reg['borrar'])) { $pdo->prepare('DELETE FROM notas WHERE id = ?')->execute([$id]); $pdo->commit(); out(['ok' => true]); }
+            $tx = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($reg['texto'] ?? ''))), 0, 200);
+            if ($tx === '') fail('Escribe el recordatorio.');
+            $pdo->prepare('INSERT INTO notas (id, texto, creado) VALUES (?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE texto = VALUES(texto)')->execute([$id, $tx]);
+            $pdo->commit();
+            out(['ok' => true, 'reg' => ['id' => $id, 'texto' => $tx]]);
+        }
+        case 'cobros_reset': {
+            $n = $pdo->exec('UPDATE clientes SET cobrado = NULL WHERE cobrado IS NOT NULL');
+            historial('Cobros reiniciados', "$n clientes", $user['usuario']);
+            $pdo->commit();
+            out(['ok' => true, 'n' => $n]);
         }
         case 'historial': {
             $id = id_f($reg);

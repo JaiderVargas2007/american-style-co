@@ -19,7 +19,7 @@ function anulado_in(array $reg): array {
 }
 
 function cliente_out(array $r): array {
-    return ['id' => $r['id'], 'codigo' => $r['codigo'], 'nombre' => $r['nombre'], 'telefono' => $r['telefono'], 'cedula' => $r['cedula'], 'ciudad' => $r['ciudad'], 'unidad' => $r['unidad'], 'direccion' => $r['direccion'] ?? '', 'origen' => $r['origen'], 'ref' => $r['ref'], 'obs' => $r['obs'] ?? '', 'creado' => dt_out($r['creado'])];
+    return ['id' => $r['id'], 'codigo' => $r['codigo'], 'nombre' => $r['nombre'], 'telefono' => $r['telefono'], 'cedula' => $r['cedula'], 'ciudad' => $r['ciudad'], 'unidad' => $r['unidad'], 'direccion' => $r['direccion'] ?? '', 'cobrado' => !empty($r['cobrado']) ? dt_out($r['cobrado']) : '', 'origen' => $r['origen'], 'ref' => $r['ref'], 'obs' => $r['obs'] ?? '', 'creado' => dt_out($r['creado'])];
 }
 /** Fotos del producto con su encuadre. Si solo hay la foto vieja, la devuelve como única foto. */
 function fotos_out(array $r): array {
@@ -40,7 +40,7 @@ function fotos_in($v): array {
     return $out;
 }
 /** Datos de compra de un producto en stock (orden, código, costos), guardados juntos. */
-const DETALLE = ['pedido' => 60, 'codigo' => 60, 'genero' => 10, 'guia' => 80, 'obs' => 500];
+const DETALLE = ['pedido' => 60, 'codigo' => 60, 'genero' => 10, 'guia' => 80, 'transportadora' => 60, 'tallasUS' => 120, 'obs' => 500];
 const DETALLE_N = ['costoU', 'impuesto', 'envio', 'empaque'];
 function detalle_out(array $r): array {
     $d = json_decode((string)($r['detalle'] ?? ''), true);
@@ -65,10 +65,10 @@ function banners_in($v): array {
     return $o;
 }
 function producto_out(array $r): array {
-    return ['id' => $r['id'], 'marca' => $r['marca'], 'categoria' => $r['categoria'], 'tipo' => $r['tipo'], 'ref' => $r['ref'], 'tallas' => $r['tallas'], 'colores' => $r['colores'], 'costo' => (int)$r['costo'], 'precio' => (int)$r['precio'], 'stock' => (int)$r['stock'], 'visible' => (bool)$r['visible'], 'foto' => $r['foto'], 'fotos' => fotos_out($r), 'catalogo' => ($r['catalogo'] ?? 'stock') === 'general' ? 'general' : 'stock', 'descripcion' => $r['descripcion'] ?? '', ...detalle_out($r), 'creado' => dt_out($r['creado'])];
+    return ['id' => $r['id'], 'marca' => $r['marca'], 'categoria' => $r['categoria'], 'tipo' => $r['tipo'], 'ref' => $r['ref'], 'tallas' => $r['tallas'], 'colores' => $r['colores'], 'costo' => (int)$r['costo'], 'precio' => (int)$r['precio'], 'stock' => (int)$r['stock'], 'visible' => (bool)$r['visible'], 'foto' => $r['foto'], 'fotos' => fotos_out($r), 'catalogo' => ($r['catalogo'] ?? 'stock') === 'general' ? 'general' : 'stock', 'descripcion' => $r['descripcion'] ?? '', ...detalle_out($r), 'enGeneral' => !empty($r['en_general']), 'creado' => dt_out($r['creado'])];
 }
 function item_out(array $r): array {
-    return ['pid' => $r['producto_id'] ?: '', 'marca' => $r['marca'], 'genero' => $r['genero'], 'tipo' => $r['tipo'], 'ref' => $r['ref'], 'codigo' => $r['codigo'] ?? '', 'talla' => $r['talla'], 'tallaUS' => $r['talla_us'], 'color' => $r['color'], 'costoU' => (int)$r['costo_u'], 'impuesto' => (int)$r['impuesto'], 'envio' => (int)$r['envio'], 'empaque' => (int)$r['empaque'], 'precio' => (int)$r['precio'], 'pedido' => $r['pedido'], 'guia' => $r['guia']];
+    return ['pid' => $r['producto_id'] ?: '', 'marca' => $r['marca'], 'genero' => $r['genero'], 'tipo' => $r['tipo'], 'ref' => $r['ref'], 'codigo' => $r['codigo'] ?? '', 'talla' => $r['talla'], 'tallaUS' => $r['talla_us'], 'color' => $r['color'], 'costoU' => (int)$r['costo_u'], 'impuesto' => (int)$r['impuesto'], 'envio' => (int)$r['envio'], 'empaque' => (int)$r['empaque'], 'precio' => (int)$r['precio'], 'pedido' => $r['pedido'], 'guia' => $r['guia'], 'transportadora' => $r['transportadora'] ?? ''];
 }
 function venta_out(array $r, array $items): array {
     return ['id' => $r['id'], 'numero' => $r['numero'], 'clienteId' => $r['cliente_id'], 'fecha' => dt_out($r['fecha']), 'vendedor' => $r['vendedor'], 'cuotas' => (int)$r['cuotas'], 'entrega' => $r['entrega'] === 'Pedido' ? 'En camino' : $r['entrega'], 'fechaEntrega' => dt_out($r['fecha_entrega']) ?? '', 'nota' => $r['nota'] ?? '', 'items' => $items, 'anulado' => anulado_out($r)];

@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS clientes (
   ciudad VARCHAR(80) NOT NULL DEFAULT '',
   unidad VARCHAR(80) NOT NULL DEFAULT '',
   direccion VARCHAR(150) NOT NULL DEFAULT '',
+  cobrado DATETIME NULL,
   origen VARCHAR(30) NOT NULL DEFAULT 'Otro',
   ref VARCHAR(150) NOT NULL DEFAULT '',
   obs TEXT NULL,
@@ -57,6 +58,7 @@ CREATE TABLE IF NOT EXISTS productos (
   catalogo VARCHAR(10) NOT NULL DEFAULT 'stock',
   descripcion TEXT NULL,
   detalle TEXT NULL,
+  en_general TINYINT(1) NOT NULL DEFAULT 0,
   creado DATETIME NOT NULL,
   INDEX (catalogo)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -97,6 +99,7 @@ CREATE TABLE IF NOT EXISTS venta_items (
   precio INT NOT NULL DEFAULT 0,
   pedido VARCHAR(60) NOT NULL DEFAULT '',
   guia VARCHAR(80) NOT NULL DEFAULT '',
+  transportadora VARCHAR(60) NOT NULL DEFAULT '',
   INDEX (venta_id),
   FOREIGN KEY (venta_id) REFERENCES ventas(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -144,6 +147,12 @@ CREATE TABLE IF NOT EXISTS pedidos (
   estado VARCHAR(20) NOT NULL DEFAULT 'Pendiente',
   ip VARCHAR(45) NOT NULL DEFAULT '',
   INDEX (fecha), INDEX (ip)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notas (
+  id VARCHAR(20) PRIMARY KEY,
+  texto VARCHAR(200) NOT NULL,
+  creado DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS historial (
