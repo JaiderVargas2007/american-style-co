@@ -84,14 +84,14 @@ try {
                 $pdo->prepare('INSERT INTO ventas (cliente_id, fecha, vendedor, cuotas, entrega, fecha_entrega, nota, anulado_fecha, anulado_motivo, id, numero) VALUES (?,?,?,?,?,?,?,?,?,?,?)')->execute([...$f, $id, next_code('venta', 'V-', 4)]);
             }
             $pdo->prepare('DELETE FROM venta_items WHERE venta_id = ?')->execute([$id]);
-            $ins = $pdo->prepare('INSERT INTO venta_items (venta_id, orden, producto_id, marca, genero, tipo, ref, codigo, talla, talla_us, color, costo_u, impuesto, envio, empaque, precio, pedido, guia, transportadora) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+            $ins = $pdo->prepare('INSERT INTO venta_items (venta_id, orden, producto_id, marca, genero, tipo, ref, codigo, talla, talla_us, color, costo_u, impuesto, iva, envio, empaque, precio, pedido, guia, transportadora) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
             foreach (array_values($items) as $k => $it) {
                 if (!is_array($it)) continue;
                 $pid = preg_match('/^[a-zA-Z0-9_-]{1,20}$/', (string)($it['pid'] ?? '')) ? $it['pid'] : null;
                 $precio = int_f($it, 'precio');
                 if ($precio <= 0) fail('Cada producto necesita precio de venta.');
                 if (trim((string)($it['pedido'] ?? '')) === '') fail('Cada producto necesita el número de orden de compra.');
-                $ins->execute([$id, $k, $pid, str_f($it, 'marca', 30), one_of((string)($it['genero'] ?? ''), GENEROS, 'Unisex'), str_f($it, 'tipo', 60), str_f($it, 'ref', 120), str_f($it, 'codigo', 60), str_f($it, 'talla', 20), str_f($it, 'tallaUS', 20), str_f($it, 'color', 60), int_f($it, 'costoU'), int_f($it, 'impuesto'), int_f($it, 'envio'), int_f($it, 'empaque'), $precio, str_f($it, 'pedido', 60), str_f($it, 'guia', 80), str_f($it, 'transportadora', 60)]);
+                $ins->execute([$id, $k, $pid, str_f($it, 'marca', 30), one_of((string)($it['genero'] ?? ''), GENEROS, 'Unisex'), str_f($it, 'tipo', 60), str_f($it, 'ref', 120), str_f($it, 'codigo', 60), str_f($it, 'talla', 20), str_f($it, 'tallaUS', 20), str_f($it, 'color', 60), int_f($it, 'costoU'), int_f($it, 'impuesto'), int_f($it, 'iva'), int_f($it, 'envio'), int_f($it, 'empaque'), $precio, str_f($it, 'pedido', 60), str_f($it, 'guia', 80), str_f($it, 'transportadora', 60)]);
             }
             break;
         }
