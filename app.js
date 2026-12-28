@@ -511,7 +511,7 @@ function vAbonos() {
     <button class="btn solid sec" data-act="pago">Registrar abono</button>
     <p style="color:var(--mut);font-size:14px">Los abonos se registran a mano, con la fecha real en que llegó la plata, aunque sea de otro año.</p>
     <div class="panel g2">${list.slice(0, ui.alim).map((p) => `<div class="row ${rv()}"><div class="grow"><div class="t ${p.anulado ? 'void' : ''}">${esc(cli(p.clienteId)?.nombre ?? 'Cliente')} <span style="color:var(--mut);font-weight:600">${esc(p.ref)}</span></div>
-      <div class="s">${fdateS(p.fecha)}. ${esc(p.medio)}${p.entidad && p.entidad !== p.medio ? ', ' + esc(p.entidad) : ''}${p.comp ? `, comprobante ${esc(p.comp)}` : ''}</div>
+      <div class="s">${fdateS(p.fecha)} ${new Date(p.fecha).toTimeString().slice(0, 5)}. ${esc(p.medio)}${p.entidad && p.entidad !== p.medio ? ', ' + esc(p.entidad) : ''}${p.comp ? `, comprobante ${esc(p.comp)}` : ''}</div>
       ${p.descuento ? `<div class="s">Transacción ${money(p.total)}, otros conceptos ${money(p.descuento)}${p.obs ? `: ${esc(p.obs)}` : ''}</div>` : p.obs ? `<div class="s">${esc(p.obs)}</div>` : ''}
       ${p.anulado ? `<div class="warn">Anulado: ${esc(p.anulado.motivo)}</div>` : ''}</div>
       <span class="x num money-ok ${p.anulado ? 'void' : ''}">${money(abono(p))}</span>${p.anulado ? '' : `<button class="btn sm" data-act="editPago" data-id="${p.id}">Editar</button><button class="btn sm" data-act="anular" data-t="pagos" data-id="${p.id}">Anular</button>`}</div>`).join('') || `<div class="row">${filtrado ? 'No hay abonos con ese filtro.' : 'Aún no hay abonos.'}</div>`}</div>
@@ -973,7 +973,7 @@ function mPago(cid = '', vid = '', pid = '') {
     <div id="pcSel" ${c0 ? '' : 'hidden'}><div class="note" style="margin-top:0;display:flex;align-items:center;gap:10px"><b class="grow" id="pcName">${esc(c0?.nombre || '')}</b><button type="button" class="btn sm" data-act="pcClear">Cambiar</button></div></div>
     <div id="pcFind" ${c0 ? 'hidden' : ''}><input id="pcq" placeholder="Buscar por nombre, teléfono o empresa" autocomplete="off"><div class="panel" id="pcList" style="margin-top:6px;border:2px solid var(--line)">${cliResults('', 'pcPick')}</div></div></div>
     <div id="pagoVentas">${ventasSelect(cid, vid)}</div>
-    <div class="two"><label class="field">Fecha del pago<input type="date" name="f" value="${P ? isoDay(P.fecha) : isoDay()}"></label><label class="field">Hora<input type="time" name="h" value="${hora}"></label></div>
+    <div class="two"><label class="field">Fecha del pago<input type="date" name="f" value="${P ? isoDay(P.fecha) : isoDay()}"></label><div class="field">Hora (24 horas)<div class="hora24"><select name="hh" aria-label="Hora">${Array.from({ length: 24 }, (_, k) => String(k).padStart(2, '0')).map((x) => `<option ${x === hora.slice(0, 2) ? 'selected' : ''}>${x}</option>`).join('')}</select><b>:</b><select name="mm" aria-label="Minutos">${Array.from({ length: 60 }, (_, k) => String(k).padStart(2, '0')).map((x) => `<option ${x === hora.slice(3, 5) ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div></div>
     <div class="two"><label class="field">Valor de la transacción<input name="t" class="x" inputmode="numeric" data-fmt="1" value="${P ? fmtIn(P.total) : ''}"></label><label class="field">Otros conceptos<input name="d" class="x" inputmode="numeric" data-fmt="1" placeholder="0" value="${P && P.descuento ? fmtIn(P.descuento) : ''}"><span class="hint">Parte que no abona a la deuda, como envíos o recargas.</span></label></div>
     <p class="note" id="abonoCalc">Abona a la deuda: ${P ? money(abono(P)) : '$0'}</p>
     <div class="field">Medio de pago${chipsHtml('medios', MEDIOS, P ? P.medio : 'Bre-B')}</div>
@@ -1610,12 +1610,12 @@ document.addEventListener('submit', async (e) => {
     const vid = f.v?.value || '';
     if (f.dataset.id) {
       const P = db.pagos.find((x) => x.id === f.dataset.id), antes = { ...P };
-      Object.assign(P, { clienteId: cid, fecha: fromDay(f.f.value || isoDay(), f.h.value), total, descuento: desc, medio: chipVal('medios'), entidad: chipVal('entidades'), comp: f.comp.value.trim(), obs: f.obs.value.trim(), ventaId: vid });
+      Object.assign(P, { clienteId: cid, fecha: fromDay(f.f.value || isoDay(), `${f.hh.value}:${f.mm.value}`), total, descuento: desc, medio: chipVal('medios'), entidad: chipVal('entidades'), comp: f.comp.value.trim(), obs: f.obs.value.trim(), ventaId: vid });
       busy(true);
       try { await put('pagos', P); } catch (er) { Object.assign(P, antes); busy(false); return mErr(er.message); }
       log('Abono editado', `${P.ref}: ${money(abono(antes))} → ${money(abono(P))}, ${cli(cid)?.nombre || ''}`); save(); closeModal(); toast(`Abono ${P.ref} actualizado`); render(); return;
     }
-    const pg = { id: uid(), ref: nextCode(db.pagos, 'ref', 'REF-', 6), clienteId: cid, fecha: fromDay(f.f.value || isoDay(), f.h.value), total, descuento: desc, medio: chipVal('medios'), entidad: chipVal('entidades'), comp: f.comp.value.trim(), obs: f.obs.value.trim(), ventaId: vid, creado: new Date().toISOString() };
+    const pg = { id: uid(), ref: nextCode(db.pagos, 'ref', 'REF-', 6), clienteId: cid, fecha: fromDay(f.f.value || isoDay(), `${f.hh.value}:${f.mm.value}`), total, descuento: desc, medio: chipVal('medios'), entidad: chipVal('entidades'), comp: f.comp.value.trim(), obs: f.obs.value.trim(), ventaId: vid, creado: new Date().toISOString() };
     busy(true);
     try { db.pagos.push(pg); await put('pagos', pg); } catch (er) { busy(false); return mErr(er.message); }
     closeModal();
