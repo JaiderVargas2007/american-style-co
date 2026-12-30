@@ -67,8 +67,16 @@ function csrf(): string {
 
 /** Exige sesión de administrador y, en escrituras, el token CSRF. */
 const INACTIVIDAD = 8 * 3600; // cierra la sesión tras 8 horas sin usar la app
+const SIN_LATIDO = 10 * 60;   // la app abierta avisa cada minuto; si pasan 10 min sin aviso es que la cerraron
+/** Si la app se cerró (no llegan latidos), la sesión se termina. */
+function sesion_viva(): bool {
+    if (empty($_SESSION['uid'])) return false;
+    if (time() - (int)($_SESSION['latido'] ?? 0) > SIN_LATIDO) { $_SESSION = []; session_destroy(); return false; }
+    return true;
+}
 function requireAdmin(): array {
-    if (empty($_SESSION['uid'])) fail('Tu sesión terminó. Vuelve a entrar.', 401);
+    if (!sesion_viva()) fail('Tu sesión terminó. Vuelve a entrar.', 401);
+    $_SESSION['latido'] = time();
     if (time() - (int)($_SESSION['visto'] ?? time()) > INACTIVIDAD) { $_SESSION = []; session_destroy(); fail('Tu sesión terminó por inactividad. Vuelve a entrar.', 401); }
     $_SESSION['visto'] = time();
     if ($_SERVER['REQUEST_METHOD'] !== 'GET') {

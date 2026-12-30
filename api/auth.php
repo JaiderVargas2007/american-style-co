@@ -4,7 +4,14 @@ require __DIR__ . '/bootstrap.php';
 
 $accion = $_GET['accion'] ?? 'estado';
 
+if ($accion === 'latido') { // la app sigue abierta
+    $viva = sesion_viva();
+    if ($viva) $_SESSION['latido'] = time();
+    out(['logueado' => $viva]);
+}
+
 if ($accion === 'estado') {
+    sesion_viva();
     $hayUsuarios = (int)db()->query('SELECT COUNT(*) FROM usuarios')->fetchColumn() > 0;
     out(['modo' => 'servidor', 'logueado' => !empty($_SESSION['uid']), 'usuario' => $_SESSION['usuario'] ?? null, 'csrf' => csrf(), 'instalado' => $hayUsuarios]);
 }
@@ -47,6 +54,7 @@ if ($accion === 'login') {
     $_SESSION['uid'] = (int)$u['id'];
     $_SESSION['usuario'] = $u['usuario'];
     $_SESSION['visto'] = time();
+    $_SESSION['latido'] = time();
     unset($_SESSION['csrf']);
     out(['ok' => true, 'usuario' => $u['usuario'], 'csrf' => csrf()]);
 }

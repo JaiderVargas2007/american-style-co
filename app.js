@@ -69,6 +69,8 @@ const minPrice = (c) => Math.ceil(c / 0.75 / 1000) * 1000;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }, del(k) { try { localStorage.removeItem(k); } catch {} } };
 const sget = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
 const sset = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
+/** La contraseña se escribe en una casilla que el navegador no guarda ni rellena (se ve con puntos igual). */
+const CLAVE_OCULTA = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('-webkit-text-security', 'disc');
 const KEY = 'asc_live_v2';
 
 /* ---------- Tema claro / oscuro ---------- */
@@ -886,8 +888,8 @@ function vLegal(kind) {
 function vLogin(err = '') {
   return `<div class="login"><div class="l" style="position:relative"><img src="logo/logo-blanco.png" alt="American Style Co"><div style="position:absolute;top:16px;right:16px">${themeBtn()}</div></div>
     <form id="loginForm" class="rv"><h1 class="x" style="font-size:32px;margin:0">Iniciar sesión</h1><p style="color:var(--mut);margin:6px 0 4px">Ventas, abonos, cartera y catálogo.</p>
-      <label class="field">Usuario<input name="u" autocomplete="username"></label>
-      <label class="field">Contraseña<input name="p" type="password" autocomplete="current-password"></label>
+      <label class="field">Usuario<input name="u" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(store.get('asc_usuario') || '')}"></label>
+      <label class="field">Contraseña${CLAVE_OCULTA ? '<input name="p" type="text" class="clave" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">' : '<input name="p" type="password" autocomplete="new-password">'}</label>
       ${err ? `<p class="err" role="alert">${err}</p>` : ''}
       <button class="btn solid" style="width:100%;margin-top:18px;min-height:54px">Entrar</button>
       <p style="margin-top:16px"><a href="#tienda" style="font-weight:700">Ver el catálogo como cliente</a></p></form></div>`;
@@ -1579,7 +1581,7 @@ document.addEventListener('submit', async (e) => {
   if (f.id === 'loginForm') {
     if (MODE === 'server') {
       busy(true);
-      try { const j = await api('auth.php?accion=login', { usuario: f.u.value, clave: f.p.value }); CSRF = j.csrf; SESION = true; await cargarDatos(); }
+      try { const j = await api('auth.php?accion=login', { usuario: f.u.value, clave: f.p.value }); f.p.value = ''; CSRF = j.csrf; SESION = true; store.set('asc_usuario', f.u.value.trim()); sset('asc_vivo', '1'); await cargarDatos(); }
       catch (er) { $('#root').innerHTML = vLogin(esc(er.message)); return; }
     } else {
       if (!(f.u.value.trim().toLowerCase() === 'admin' && f.p.value === 'asc2026')) { $('#root').innerHTML = vLogin('Usuario o contraseña incorrectos.'); return; }
@@ -1722,6 +1724,13 @@ document.addEventListener('submit', async (e) => {
   }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+/* Latido: mientras la app está abierta avisa al servidor; al cerrarla deja de avisar y la sesión se termina. */
+async function latido() {
+  if (MODE !== 'server' || !SESION) return;
+  try { const r = await fetch('api/auth.php?accion=latido', { credentials: 'same-origin' }); const j = await r.json(); if (!j.logueado && SESION) { SESION = false; db = vacio(); toast('Por seguridad vuelve a escribir tu contraseña.'); render(); } } catch {}
+}
+setInterval(latido, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') latido(); });
 try { cart = JSON.parse(store.get('asc_cart')) || []; } catch { cart = []; }
 (async () => {
   try {
@@ -1734,6 +1743,8 @@ try { cart = JSON.parse(store.get('asc_cart')) || []; } catch { cart = []; }
       if (j.modo === 'servidor') {
         MODE = 'server'; CSRF = j.csrf; SESION = !!j.logueado; db = vacio();
         if (!j.instalado) { $('#root').innerHTML = `<div class="wrap sec legal"><h1 class="x">Falta crear el administrador</h1><p>Abre <a href="api/instalar.php">api/instalar.php</a> para crear el usuario del panel.</p></div>`; return; }
+        /* Si la app se cerró y se volvió a abrir (pestaña o ventana nueva), se pide la contraseña otra vez. */
+        if (SESION && !sget('asc_vivo')) { try { await api('auth.php?accion=logout', {}); } catch {} SESION = false; }
         if (SESION) await cargarDatos();
       }
     }

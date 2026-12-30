@@ -278,3 +278,4 @@ td.r,th.r{text-align:right}
 
 /* Fotos de producto siempre sobre fondo blanco */
 .tag .ph,.galMain,.fthumb .fimg,.galThumbs button,.fframe,.pick img{background:#fff}
+.clave{-webkit-text-security:disc;font-family:inherit;letter-spacing:.08em}
