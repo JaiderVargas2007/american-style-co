@@ -1,0 +1,16 @@
+{
+  "name": "American Style Co",
+  "short_name": "American Style",
+  "description": "Ventas, cartera, catálogo y reportes de American Style Co",
+  "lang": "es-CO",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#062A4F",
+  "theme_color": "#062A4F",
+  "icons": [
+    { "src": "logo/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "logo/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "logo/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,6 +1,7 @@
 # American Style Co
 Options -Indexes
 DirectoryIndex index.html
+AddType application/manifest+json .webmanifest
 
 # Obliga HTTPS en el servidor (en local con XAMPP no aplica si no hay HTTPS: basta con comentar estas líneas)
 <IfModule mod_rewrite.c>
