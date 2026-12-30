@@ -2,10 +2,13 @@
 Options -Indexes
 DirectoryIndex index.html
 
-# En Hostinger, quita el # de las 3 líneas siguientes para obligar HTTPS
-# RewriteEngine On
-# RewriteCond %{HTTPS} off
-# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# Obliga HTTPS en el servidor (en local con XAMPP no aplica si no hay HTTPS: basta con comentar estas líneas)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} off
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
 
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
