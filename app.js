@@ -21,6 +21,10 @@ const fromDay = (s, h = '12:00') => new Date(`${s}T${h || '12:00'}:00`).toISOStr
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
 const num = (x) => +String(x ?? '').replace(/\D/g, '') || 0;
 const fmtIn = (v) => (v ? Number(v).toLocaleString('es-CO') : '');
+/** Cuántos dígitos hay antes del cursor (los puntos de miles no cuentan). */
+const digitosAntes = (el) => el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, '').length;
+/** Pone el cursor justo después de esos mismos dígitos, aunque se hayan agregado o quitado puntos. */
+function cursorTras(el, d) { let i = 0, c = 0; const v = el.value; while (i < v.length && c < d) { if (/\d/.test(v[i])) c++; i++; } try { el.setSelectionRange(i, i); } catch {} }
 const MEDIOS = ['Bre-B', 'Transferencia', 'Efectivo'];
 const GMEDIOS = [...MEDIOS, 'Saldo en caja', 'Tarjeta de crédito'];
 const GCATS = ['Empaques', 'Envíos', 'Publicidad', 'Nómina', 'Equipos', 'Administrativos', 'Papelería', 'Servicios', 'Logísticos', 'Compras', 'Otros'];
@@ -921,6 +925,23 @@ function view(r) {
   if (r === 'movimientos') return vMovimientos(); if (r === 'gastos') return vGastos(); if (r === 'reportes') return vReportes(); if (r === 'ajustes') return vAjustes();
   return vInicio();
 }
+/** Pasa los cambios de "nuevo" a "viejo" tocando solo lo que cambió. La casilla "foco" no se toca. */
+function morph(viejo, nuevo, foco) {
+  const a = [...viejo.childNodes], b = [...nuevo.childNodes];
+  b.forEach((n, i) => {
+    const o = a[i];
+    if (!o) { viejo.appendChild(n); return; }
+    if (o === foco) { if (n.nodeName !== o.nodeName) viejo.replaceChild(n, o); return; }
+    if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName || (o.nodeType === 1 && (o.dataset.in || '') !== (n.dataset.in || '') && !o.contains(foco))) { viejo.replaceChild(n, o); return; }
+    if (o.nodeType === 3 || o.nodeType === 8) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+    for (const at of [...o.attributes]) if (!n.hasAttribute(at.name)) o.removeAttribute(at.name);
+    for (const at of [...n.attributes]) if (o.getAttribute(at.name) !== at.value) o.setAttribute(at.name, at.value);
+    if (o.tagName === 'INPUT' || o.tagName === 'TEXTAREA') { if (o.value !== n.value) o.value = n.value; if (o.checked !== n.checked) o.checked = n.checked; }
+    if (o.tagName === 'SELECT') { morph(o, n, foco); o.value = n.querySelector('option[selected]')?.value ?? o.value; return; }
+    morph(o, n, foco);
+  });
+  for (let i = a.length - 1; i >= b.length; i--) if (a[i] !== foco || !b.length) a[i].remove();
+}
 function render(withLoading = false) {
   const root = $('#root'); clearTimeout(loadT);
   const r = route();
@@ -933,12 +954,24 @@ function render(withLoading = false) {
     loadT = setTimeout(() => { root.innerHTML = view(r); counts(); scrollTo(0, 0); }, 500);
   } else if (withLoading) { root.innerHTML = view(r); scrollTo(0, 0); }
   else {
-    const ae = document.activeElement, key = ae?.dataset?.in, pos = ae?.selectionStart, y = scrollY;
-    root.innerHTML = view(r);
+    const ae = document.activeElement, key = ae?.dataset?.in, pos = ae?.selectionStart, y = scrollY, dig = ae?.inputMode === 'numeric' ? digitosAntes(ae) : null;
+    /* Mientras escriben en una casilla, se actualiza la pantalla sin reemplazar esa casilla:
+       así el teclado del celular no pierde el cursor ni mete números en otro lugar. */
+    if (key && root.contains(ae)) {
+      const tpl = document.createElement('div'); tpl.innerHTML = view(r);
+      const nueva = tpl.querySelector(`[data-in="${CSS.escape(key)}"]`);
+      if (nueva) {
+        morph(root, tpl, ae);
+        if (ae.value !== nueva.value) { ae.value = nueva.value; if (dig !== null) cursorTras(ae, dig); }
+        root.querySelectorAll('[data-count]').forEach((e) => (e.textContent = money(+e.dataset.count)));
+        return;
+      }
+      root.innerHTML = tpl.innerHTML;
+    } else root.innerHTML = view(r);
     root.querySelectorAll('.rv').forEach((e) => (e.style.animation = 'none'));
     root.querySelectorAll('[data-count]').forEach((e) => (e.textContent = money(+e.dataset.count)));
     scrollTo(0, y);
-    if (key) { const el = root.querySelector(`[data-in="${CSS.escape(key)}"]`); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(pos, pos); } catch {} } }
+    if (key) { const el = root.querySelector(`[data-in="${CSS.escape(key)}"]`); if (el) { el.focus({ preventScroll: true }); if (dig !== null && el.inputMode === 'numeric') cursorTras(el, dig); else try { el.setSelectionRange(pos, pos); } catch {} } }
   }
   if (r.startsWith('tienda')) requestAnimationFrame(bannerAuto); else clearInterval(bnrT);
 }
@@ -1507,7 +1540,8 @@ document.addEventListener('input', (e) => {
   const el = e.target, k = el.dataset.in;
   if (el.id === 'pickQ') return pickList(el.value);
   if (el.id === 'pcq') { $('#pcList').innerHTML = cliResults(el.value, 'pcPick'); return; }
-  if (el.dataset.fmt) { const n = num(el.value); el.value = n ? n.toLocaleString('es-CO') : ''; }
+  if (e.isComposing) return; /* teclados que arman la palabra antes de soltarla: se formatea al terminar */
+  if (el.dataset.fmt) { const d = digitosAntes(el), n = num(el.value), nv = n ? n.toLocaleString('es-CO') : ''; if (nv !== el.value) { el.value = nv; if (document.activeElement === el) cursorTras(el, d); } }
   if (el.closest('#fProd') && (el.name === 'tallas' || el.name === 'tallasUS')) { const f = el.form, g = chipVal('pgen'), otro = el.name === 'tallas' ? f.tallasUS : f.tallas; if (!otro.value.trim() || otro.dataset.auto === '1') { const r = el.name === 'tallas' ? convLista(g, el.value, toUs) : convLista(g, el.value, toCol); otro.value = r; otro.dataset.auto = r ? '1' : ''; } el.dataset.auto = ''; return; }
   if (el.closest('#fProd') && ['costo', 'precio', 'costoU', 'impuesto', 'iva', 'envio', 'empaque'].includes(el.name)) return margen();
   if (el.closest('#fPago') && ['t', 'd'].includes(el.name)) { const f = el.form; $('#abonoCalc').textContent = `Abona a la deuda: ${money(Math.max(0, num(f.t.value) - num(f.d.value)))}`; return; }
@@ -1724,6 +1758,7 @@ document.addEventListener('submit', async (e) => {
   }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('compositionend', (e) => { if (e.target.inputMode === 'numeric') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 /* Latido: mientras la app está abierta avisa al servidor; al cerrarla deja de avisar y la sesión se termina. */
 async function latido() {
   if (MODE !== 'server' || !SESION) return;
